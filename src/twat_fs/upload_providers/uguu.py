@@ -27,6 +27,9 @@ from twat_fs.upload_providers.utils import (
 PROVIDER_HELP: ProviderHelp = create_provider_help(
     setup_instructions="No setup required. Note: Files are deleted after 48 hours.",
     dependency_info="Python package: requests",
+    max_size="128 MiB",
+    retention="48 hours",
+    auth_required="None",
 )
 
 
