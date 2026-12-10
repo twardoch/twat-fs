@@ -316,3 +316,8 @@ _private
 VERSION.txt
 /dist
 dist/
+
+# Local coding-agent session files
+/.omc/
+/.specstory/
+/ruvector.db*

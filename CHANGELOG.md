@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Excluded coding-agent instructions and local session files from wheels and source distributions.
+- Ignored local coding-agent session files in Git.
 - **Provider import errors**: Four providers (`x0at`, `tmpfilelink`, `tmpfilesorg`, `senditsh`) imported `UploadResult` from the non-existent `twat_fs.upload_providers.types` module; corrected to `twat_fs.upload_providers.provider_types`.
 - **Pixeldrain URL format**: `_process_response` was returning the internal API endpoint (`/api/file/{id}`) instead of the viewer URL (`/u/{id}`); the viewer URL is now returned correctly.
 - **`PermissionError` swallowed in `_try_upload_with_provider`**: A bare `except Exception` caught `PermissionError` and silently returned an empty `UploadResult`; added `except PermissionError: raise` to propagate it.

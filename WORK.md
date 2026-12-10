@@ -4,6 +4,12 @@ this_file: WORK.md
 
 # Work Progress
 
+## Packaging privacy
+
+- Verified that the direct wheel, source distribution, and wheel rebuilt from the source distribution exclude coding-agent instruction files and session-memory markers.
+- Installed the rebuilt wheel and ran `twat-fs-version`.
+- Ran the Hatch tests with provider integration, online, credentialed, slow, and benchmark tests excluded. Results were 77 passed, 33 skipped, and 8 deselected.
+
 ## Current Sprint: twat-fs Comprehensive Improvement Project
 
 ### Project Overview

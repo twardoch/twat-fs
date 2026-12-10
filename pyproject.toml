@@ -128,6 +128,13 @@ fs = 'twat_fs'
 build-backend = 'hatchling.build'
 requires = ['hatchling>=1.27.0', 'hatch-vcs>=0.4.0']
 
+[tool.hatch.build]
+exclude = [
+    "AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md",
+    "GEMINI.md", "copilot-instructions.md", ".cursorrules", ".cursor/rules/",
+    ".omc/", ".specstory/", "ruvector.db*",
+]
+
 [tool.hatch.build.hooks.vcs]
 version-file = 'src/twat_fs/__version__.py'
 
