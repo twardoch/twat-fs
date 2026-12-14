@@ -7,6 +7,7 @@ this_file: TODO.md
 ## Phase 1: Foundation Fixes (Week 1-2)
 
 ### 1.1 Fix Critical Issues
+
 - [ ] Fix missing test dependencies
   - [ ] Add conditional imports with pytest.importorskip
   - [ ] Update pyproject.toml test dependencies
@@ -20,6 +21,7 @@ this_file: TODO.md
   - [ ] Add missing type annotations
 
 ### 1.2 Address Linting Errors
+
 - [ ] Fix boolean argument issues (FBT001/FBT002/FBT003)
   - [ ] Convert utils.py:251 log_upload_attempt to keyword-only
   - [ ] Convert upload.py:251,381 setup_provider functions
@@ -29,7 +31,7 @@ this_file: TODO.md
   - [ ] Add raise from in upload.py:687
   - [ ] Add raise from in fal.py:67
 - [ ] Fix code complexity
-  - [ ] Refactor upload.py _test_provider_online (C901)
+  - [ ] Refactor upload.py \_test_provider_online (C901)
   - [ ] Refactor upload.py setup_provider (C901, PLR0911, PLR0912)
   - [ ] Extract common patterns to utilities
 - [ ] Fix unused arguments (ARG002)
@@ -44,20 +46,23 @@ this_file: TODO.md
 ## Phase 2: Test Coverage Enhancement (Week 3-4)
 
 ### 2.1 Create Test Infrastructure
+
 - [ ] Create base test class for providers
 - [ ] Create test fixtures for common scenarios
 - [ ] Create mock factories for external services
 - [ ] Setup test data management
 
 ### 2.2 Add Missing Provider Tests
+
 - [ ] Create test_www0x0.py
-- [ ] Create test_uguu.py  
+- [ ] Create test_uguu.py
 - [ ] Create test_bashupload.py
 - [ ] Create test_factory.py
 - [ ] Create test_core.py for decorators
 - [ ] Create test_cli.py for CLI interface
 
 ### 2.3 Integration and Performance Tests
+
 - [ ] Create integration test suite
   - [ ] Multi-provider fallback tests
   - [ ] Large file handling tests
@@ -71,12 +76,14 @@ this_file: TODO.md
 ## Phase 3: Documentation (Week 5-6)
 
 ### 3.1 Setup Documentation Structure
+
 - [ ] Create all documentation directories
 - [ ] Create documentation templates
 - [ ] Setup auto-generation for API docs
 - [ ] Configure MkDocs plugins
 
 ### 3.2 Write Core Documentation
+
 - [ ] Write getting-started/installation.md
 - [ ] Write getting-started/quickstart.md
 - [ ] Write getting-started/configuration.md
@@ -86,6 +93,7 @@ this_file: TODO.md
 - [ ] Write user-guide/troubleshooting.md
 
 ### 3.3 Write Developer Documentation
+
 - [ ] Write development/architecture.md
 - [ ] Write development/provider-development.md
 - [ ] Write development/api-reference.md
@@ -95,6 +103,7 @@ this_file: TODO.md
 - [ ] Write about/license.md
 
 ### 3.4 Create Examples and Tutorials
+
 - [ ] Create code examples directory
 - [ ] Write common use case examples
 - [ ] Write integration tutorials
@@ -103,6 +112,7 @@ this_file: TODO.md
 ## Phase 4: Architecture Improvements (Week 7-8)
 
 ### 4.1 Provider System Enhancement
+
 - [ ] Create ProviderRegistry class
 - [ ] Implement provider capability system
 - [ ] Add provider health monitoring
@@ -110,6 +120,7 @@ this_file: TODO.md
 - [ ] Add provider-specific configuration validation
 
 ### 4.2 Error Handling Improvement
+
 - [ ] Create granular error hierarchy
 - [ ] Add error context preservation
 - [ ] Implement error recovery strategies
@@ -117,6 +128,7 @@ this_file: TODO.md
 - [ ] Create error documentation
 
 ### 4.3 Performance Optimization
+
 - [ ] Implement connection pooling
 - [ ] Add request caching where appropriate
 - [ ] Optimize memory usage for large files
@@ -126,6 +138,7 @@ this_file: TODO.md
 ## Phase 5: Feature Development (Week 9-10)
 
 ### 5.1 Progress Reporting
+
 - [ ] Add progress callback API
 - [ ] Implement progress tracking in providers
 - [ ] Add CLI progress bars with rich/tqdm
@@ -133,6 +146,7 @@ this_file: TODO.md
 - [ ] Add upload speed calculation
 
 ### 5.2 Batch Operations
+
 - [ ] Create batch upload API
 - [ ] Implement concurrent batch processing
 - [ ] Add batch result aggregation
@@ -140,6 +154,7 @@ this_file: TODO.md
 - [ ] Add batch progress reporting
 
 ### 5.3 Advanced Features
+
 - [ ] Implement upload resume capability
 - [ ] Add upload state persistence
 - [ ] Create provider failover system
@@ -149,6 +164,7 @@ this_file: TODO.md
 ## Phase 6: Quality Assurance (Week 11-12)
 
 ### 6.1 Testing and Validation
+
 - [ ] Run full test suite with coverage
 - [ ] Fix any remaining test failures
 - [ ] Achieve >95% test coverage
@@ -156,6 +172,7 @@ this_file: TODO.md
 - [ ] Validate all documentation
 
 ### 6.2 Code Quality
+
 - [ ] Run mypy with --strict
 - [ ] Run security scanning with bandit
 - [ ] Check complexity metrics
@@ -163,6 +180,7 @@ this_file: TODO.md
 - [ ] Add missing docstrings
 
 ### 6.3 Release Preparation
+
 - [ ] Update version and changelog
 - [ ] Create release notes
 - [ ] Test installation methods
@@ -172,6 +190,7 @@ this_file: TODO.md
 ## Documentation Site Tasks
 
 ### MkDocs Setup
+
 - [x] Create mkdocs.yml configuration
 - [x] Setup Material theme
 - [x] Create src_docs directory structure
@@ -181,6 +200,7 @@ this_file: TODO.md
 - [ ] Add site analytics
 
 ### Content Creation
+
 - [ ] Port existing README content
 - [ ] Create provider comparison table
 - [ ] Add architecture diagrams
@@ -190,6 +210,7 @@ this_file: TODO.md
 ## Continuous Tasks
 
 ### Code Maintenance
+
 - [ ] Keep dependencies updated
 - [ ] Monitor security advisories
 - [ ] Review and merge PRs
@@ -197,6 +218,7 @@ this_file: TODO.md
 - [ ] Update documentation
 
 ### Community
+
 - [ ] Create issue templates
 - [ ] Setup PR templates
 - [ ] Write code of conduct
@@ -206,6 +228,7 @@ this_file: TODO.md
 ## Future Enhancements
 
 ### New Providers
+
 - [ ] Google Drive provider
 - [ ] OneDrive provider
 - [ ] Telegram provider
@@ -213,6 +236,7 @@ this_file: TODO.md
 - [ ] WebDAV provider
 
 ### Advanced Features
+
 - [ ] End-to-end encryption
 - [ ] Compression options
 - [ ] Deduplication system
@@ -220,6 +244,7 @@ this_file: TODO.md
 - [ ] Bandwidth limiting
 
 ### Enterprise Features
+
 - [ ] SSO authentication
 - [ ] Audit logging
 - [ ] Compliance reporting

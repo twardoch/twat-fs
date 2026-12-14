@@ -13,11 +13,13 @@ The easiest way to install twat-fs is to download a pre-built binary for your pl
 ### Automatic Installation
 
 **Linux/macOS:**
+
 ```bash
 curl -sSfL https://raw.githubusercontent.com/twardoch/twat-fs/main/install.sh | bash
 ```
 
 **Windows (PowerShell):**
+
 ```powershell
 Invoke-WebRequest -Uri https://raw.githubusercontent.com/twardoch/twat-fs/main/install.ps1 -OutFile install.ps1; .\install.ps1
 ```
@@ -25,20 +27,20 @@ Invoke-WebRequest -Uri https://raw.githubusercontent.com/twardoch/twat-fs/main/i
 ### Manual Binary Download
 
 1. Go to the [releases page](https://github.com/twardoch/twat-fs/releases)
-2. Download the binary for your platform:
+1. Download the binary for your platform:
    - `twat-fs-linux-x64` for Linux
    - `twat-fs-macos-x64` for macOS (Intel)
    - `twat-fs-macos-arm64` for macOS (Apple Silicon)
    - `twat-fs-windows-x64.exe` for Windows
-3. Make it executable (Linux/macOS):
+1. Make it executable (Linux/macOS):
    ```bash
    chmod +x twat-fs-*
    ```
-4. Move it to a directory in your PATH:
+1. Move it to a directory in your PATH:
    ```bash
    # Linux/macOS
    sudo mv twat-fs-* /usr/local/bin/twat-fs
-   
+
    # Windows
    # Add the directory containing twat-fs.exe to your PATH
    ```
@@ -191,8 +193,8 @@ If the system can't find twat-fs:
    ```bash
    echo $PATH
    ```
-2. Add the directory containing twat-fs to your PATH
-3. Or use the full path to the binary
+1. Add the directory containing twat-fs to your PATH
+1. Or use the full path to the binary
 
 ### SSL Certificate Errors
 

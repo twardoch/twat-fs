@@ -25,38 +25,38 @@ Thank you for your interest in contributing to twat-fs! This guide will help you
    cd twat-fs
    ```
 
-2. **Create Virtual Environment**
+1. **Create Virtual Environment**
 
    ```bash
    python -m venv .venv
    source .venv/bin/activate  # On Windows: .venv\Scripts\activate
    ```
 
-3. **Install Development Dependencies**
+1. **Install Development Dependencies**
 
    ```bash
    # Install with all providers and dev tools
    pip install -e '.[all,dev]'
-   
+
    # Or using uv (recommended)
    uv pip install -e '.[all,dev]'
    ```
 
-4. **Install Pre-commit Hooks**
+1. **Install Pre-commit Hooks**
 
    ```bash
    pre-commit install
    ```
 
-5. **Verify Setup**
+1. **Verify Setup**
 
    ```bash
    # Run tests
    python scripts/test.py
-   
+
    # Run linting
    python scripts/lint.py
-   
+
    # Check installation
    twat-fs version
    ```
@@ -79,6 +79,7 @@ git checkout -b docs/what-you-are-documenting
 ### 2. Make Your Changes
 
 Follow the coding standards and ensure:
+
 - Code is properly formatted
 - Tests are added/updated
 - Documentation is updated
@@ -123,6 +124,7 @@ git push origin your-branch-name
 ```
 
 Then create a pull request on GitHub with:
+
 - Clear description of changes
 - Reference to any related issues
 - Screenshots/examples if applicable
@@ -334,6 +336,7 @@ def test_external_api_call(mock_post):
 See the [Provider Development Guide](provider-development.md) for detailed instructions.
 
 Quick checklist:
+
 - [ ] Create provider module in `src/twat_fs/upload_providers/`
 - [ ] Implement required functions and classes
 - [ ] Add to `PROVIDERS_PREFERENCE` list
@@ -344,18 +347,18 @@ Quick checklist:
 ### 2. New Core Feature
 
 1. **Discuss First**: Open an issue to discuss the feature
-2. **Design**: Consider the API and implementation
-3. **Implement**: Add the feature with tests
-4. **Document**: Update relevant documentation
-5. **Example**: Provide usage examples
+1. **Design**: Consider the API and implementation
+1. **Implement**: Add the feature with tests
+1. **Document**: Update relevant documentation
+1. **Example**: Provide usage examples
 
 ### 3. Bug Fixes
 
 1. **Reproduce**: Create a failing test that demonstrates the bug
-2. **Fix**: Implement the minimal fix
-3. **Test**: Ensure the test now passes
-4. **Verify**: Run full test suite
-5. **Document**: Add to CHANGELOG.md
+1. **Fix**: Implement the minimal fix
+1. **Test**: Ensure the test now passes
+1. **Verify**: Run full test suite
+1. **Document**: Add to CHANGELOG.md
 
 ## Documentation
 
@@ -428,10 +431,10 @@ Fixes #123
 ### Review Process
 
 1. **Automated Checks**: CI runs tests, linting, and coverage
-2. **Code Review**: Maintainers review code quality
-3. **Testing**: Reviewers may test locally
-4. **Feedback**: Address any requested changes
-5. **Merge**: Once approved, PR is merged
+1. **Code Review**: Maintainers review code quality
+1. **Testing**: Reviewers may test locally
+1. **Feedback**: Address any requested changes
+1. **Merge**: Once approved, PR is merged
 
 ## Release Process
 
@@ -446,18 +449,19 @@ We use semantic versioning (MAJOR.MINOR.PATCH):
 ### Release Steps
 
 1. **Update Version**: Update version in `pyproject.toml`
-2. **Update CHANGELOG**: Document all changes
-3. **Create Tag**: `git tag v1.2.3`
-4. **Push Tag**: `git push origin v1.2.3`
-5. **CI Publishes**: Automated publish to PyPI
+1. **Update CHANGELOG**: Document all changes
+1. **Create Tag**: `git tag v1.2.3`
+1. **Push Tag**: `git push origin v1.2.3`
+1. **CI Publishes**: Automated publish to PyPI
 
 ## Community
 
 ### Code of Conduct
 
-We follow the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/). 
+We follow the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/).
 
 Key points:
+
 - Be respectful and inclusive
 - Welcome newcomers
 - Accept constructive criticism
@@ -473,6 +477,7 @@ Key points:
 ### Recognition
 
 Contributors are recognized in:
+
 - CONTRIBUTORS.md file
 - Release notes
 - Project documentation

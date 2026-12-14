@@ -43,6 +43,7 @@ The main orchestrator that handles:
 - **Options Management**: Processes user preferences
 
 Key classes:
+
 ```python
 @dataclass
 class UploadOptions:
@@ -65,6 +66,7 @@ class ProviderInfo:
 #### Provider Factory (`factory.py`)
 
 Responsible for:
+
 - **Discovery**: Finding available provider modules
 - **Instantiation**: Creating provider instances
 - **Validation**: Checking provider readiness
@@ -212,13 +214,13 @@ class S3Provider(BaseProvider):
 ### Upload Sequence
 
 1. **User Request**: CLI/API receives upload request
-2. **File Validation**: Check file exists and is readable
-3. **Provider Selection**: Determine which provider(s) to use
-4. **Provider Creation**: Factory creates provider instance
-5. **Upload Attempt**: Provider uploads file
-6. **URL Validation**: Verify uploaded file is accessible
-7. **Retry/Fallback**: On failure, retry or try next provider
-8. **Return URL**: Return successful upload URL
+1. **File Validation**: Check file exists and is readable
+1. **Provider Selection**: Determine which provider(s) to use
+1. **Provider Creation**: Factory creates provider instance
+1. **Upload Attempt**: Provider uploads file
+1. **URL Validation**: Verify uploaded file is accessible
+1. **Retry/Fallback**: On failure, retry or try next provider
+1. **Return URL**: Return successful upload URL
 
 ```mermaid
 sequenceDiagram
@@ -256,6 +258,7 @@ graph LR
 ### 1. Factory Pattern
 
 Used for provider instantiation to:
+
 - Decouple provider creation from usage
 - Enable dynamic provider loading
 - Centralize provider management
@@ -263,6 +266,7 @@ Used for provider instantiation to:
 ### 2. Strategy Pattern
 
 Providers implement a common interface but with different strategies:
+
 - Simple providers: Direct HTTP upload
 - S3: AWS SDK with multipart
 - Dropbox: OAuth2 with chunked upload
@@ -270,6 +274,7 @@ Providers implement a common interface but with different strategies:
 ### 3. Decorator Pattern
 
 Decorators add functionality to methods:
+
 - `@with_retry`: Adds retry logic
 - `@with_timing`: Adds performance metrics
 - `@with_url_validation`: Validates upload success
@@ -277,6 +282,7 @@ Decorators add functionality to methods:
 ### 4. Protocol Pattern
 
 Type-safe interfaces using Python protocols:
+
 - Enables static type checking
 - Documents expected behavior
 - Allows flexible implementation
@@ -302,23 +308,24 @@ def get_credentials(cls) -> dict[str, str] | None:
 Providers are discovered dynamically:
 
 1. Import provider module from `upload_providers` package
-2. Call module's `get_provider()` function
-3. Check if provider is properly configured
-4. Return provider instance or None
+1. Call module's `get_provider()` function
+1. Check if provider is properly configured
+1. Return provider instance or None
 
 ## Performance Considerations
 
 ### Optimization Strategies
 
 1. **Connection Pooling**: Reuse HTTP connections
-2. **Async Operations**: Non-blocking I/O where possible
-3. **Streaming Uploads**: Don't load entire file into memory
-4. **Parallel Uploads**: Multiple concurrent uploads
-5. **CDN Usage**: Prefer providers with CDN support
+1. **Async Operations**: Non-blocking I/O where possible
+1. **Streaming Uploads**: Don't load entire file into memory
+1. **Parallel Uploads**: Multiple concurrent uploads
+1. **CDN Usage**: Prefer providers with CDN support
 
 ### Metrics Collection
 
 Upload timing breakdown:
+
 - **Read Duration**: Time to read file from disk
 - **Upload Duration**: Time to transfer to provider
 - **Validation Duration**: Time to verify URL works
@@ -329,37 +336,41 @@ Upload timing breakdown:
 ### Credential Management
 
 1. **No Hardcoding**: Credentials only from environment
-2. **Minimal Scope**: Request minimum required permissions
-3. **Token Rotation**: Support for refresh tokens
-4. **Secure Storage**: Recommend secret managers
+1. **Minimal Scope**: Request minimum required permissions
+1. **Token Rotation**: Support for refresh tokens
+1. **Secure Storage**: Recommend secret managers
 
 ### Upload Security
 
 1. **HTTPS Only**: All uploads use encrypted connections
-2. **URL Validation**: Verify uploads before confirming
-3. **Access Control**: Use provider-specific permissions
-4. **Input Validation**: Sanitize filenames and paths
+1. **URL Validation**: Verify uploads before confirming
+1. **Access Control**: Use provider-specific permissions
+1. **Input Validation**: Sanitize filenames and paths
 
 ## Extensibility
 
 ### Adding a New Provider
 
 1. Create module in `upload_providers/`
-2. Implement required functions:
+
+1. Implement required functions:
+
    - `get_provider()`: Return configured instance
    - `get_credentials()`: Read configuration
    - Define `PROVIDER_HELP`: Help information
 
-3. Implement provider class:
+1. Implement provider class:
+
    - Inherit from appropriate base class
    - Implement `upload_file_impl()` or full `upload_file()`
    - Handle provider-specific errors
 
-4. Add to `PROVIDERS_PREFERENCE` list
+1. Add to `PROVIDERS_PREFERENCE` list
 
 ### Plugin System (Future)
 
 Planned plugin architecture:
+
 ```python
 # ~/.twat-fs/plugins/custom_provider.py
 class CustomProvider(BaseProvider):
@@ -374,9 +385,9 @@ class CustomProvider(BaseProvider):
 ### Test Categories
 
 1. **Unit Tests**: Individual component testing
-2. **Integration Tests**: Provider interaction testing
-3. **E2E Tests**: Full upload flow testing
-4. **Performance Tests**: Upload speed benchmarks
+1. **Integration Tests**: Provider interaction testing
+1. **E2E Tests**: Full upload flow testing
+1. **Performance Tests**: Upload speed benchmarks
 
 ### Mock Strategy
 
@@ -396,21 +407,22 @@ def mock_provider():
 ### Planned Features
 
 1. **Progress Callbacks**: Real-time upload progress
-2. **Batch Operations**: Multiple file uploads
-3. **Resume Support**: Continue interrupted uploads
-4. **Provider Health**: Automatic health monitoring
-5. **Caching Layer**: Cache provider status
+1. **Batch Operations**: Multiple file uploads
+1. **Resume Support**: Continue interrupted uploads
+1. **Provider Health**: Automatic health monitoring
+1. **Caching Layer**: Cache provider status
 
 ### Architecture Evolution
 
 1. **Event System**: Publish/subscribe for upload events
-2. **Middleware Stack**: Pluggable pre/post processors
-3. **Provider Capabilities**: Feature discovery API
-4. **Async-First**: Make async the primary interface
+1. **Middleware Stack**: Pluggable pre/post processors
+1. **Provider Capabilities**: Feature discovery API
+1. **Async-First**: Make async the primary interface
 
 ## Conclusion
 
 The twat-fs architecture prioritizes:
+
 - **Simplicity**: Easy to understand and extend
 - **Reliability**: Robust error handling and recovery
 - **Flexibility**: Support diverse storage providers

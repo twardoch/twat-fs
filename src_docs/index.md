@@ -26,8 +26,8 @@ TWAT-FS is a secure filesystem that implements two-factor authentication for enh
 If you encounter any issues or have questions:
 
 1. Check the [User Guide](user-guide/basic-usage.md)
-2. Review the [FAQ](#) (coming soon)
-3. Open an issue on [GitHub](https://github.com/twardoch/twat-fs/issues)
+1. Review the [FAQ](#) (coming soon)
+1. Open an issue on [GitHub](https://github.com/twardoch/twat-fs/issues)
 
 ## Contributing
 

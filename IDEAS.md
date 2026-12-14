@@ -2,57 +2,52 @@ Below is a set of ideas for additional services you could integrate as new uploa
 
 ### 0.1. Proposed Additional Upload Providers
 
-- **Transfer.sh**  
+- **Transfer.sh**\
   A free, lightweight file hosting service with a very simple REST API. Its API is based on standard HTTP POST requests, much like filebin or pixeldrain. It’s ideal for temporary or quick file sharing.
 
-- **AnonFiles**  
+- **AnonFiles**\
   Another free file hosting service with an easy-to-use API. AnonFiles returns a direct download link upon successful upload, which makes it a good candidate for integration as a fallback provider.
 
-- **Filestack**  
+- **Filestack**\
   A robust solution that not only handles file uploads but also offers transformation (e.g. resizing, format conversion) and delivery via its CDN. Although it’s a paid service, its extensive SDKs and API make it a strong choice if you want to offer advanced features.
 
-- **Uploadcare**  
+- **Uploadcare**\
   Similar to Filestack, Uploadcare offers a complete file pipeline with uploading, storage, and on‑the‑fly transformation features. Integrating it would add a high level of flexibility and reliability.
 
-- **Google Drive**  
+- **Google Drive**\
   While its API (using OAuth 2.0) can be more complex, Google Drive is widely used and offers robust file storage. A basic integration could allow users to upload files directly to Google Drive as part of a broader fallback strategy.
 
-- **OneDrive**  
+- **OneDrive**\
   Microsoft’s cloud storage service also provides a REST API for file management. OneDrive’s integration would appeal to business users within the Microsoft ecosystem, complementing Dropbox and S3 in your provider mix.
 
-- **pCloud**  
+- **pCloud**\
   pCloud provides both free and premium cloud storage options with a clear API for file uploads. Its service can be integrated using similar patterns to other cloud providers.
 
-- **Backblaze B2**  
+- **Backblaze B2**\
   This is a cost-effective, S3‑compatible cloud storage solution. Given its S3 API compatibility, integration could reuse much of your S3 provider’s logic, making it a natural extension for your fallback system.
 
-- **MediaFire**  
+- **MediaFire**\
   MediaFire is a well‑known file hosting service with API support for file uploads. Its service may be particularly appealing if you wish to offer an alternative to the more technical cloud providers.
 
-- **Cloudinary**  
+- **Cloudinary**\
   While Cloudinary is primarily focused on images and videos, it also supports file uploads along with advanced media processing and delivery features. This integration would be especially useful if you want to provide on‑the‑fly media transformations in your app.
 
 ### 0.2. Integration Approach
 
 For each new provider, you would:
-  
-- **Implement the Provider Protocol:**  
+
+- **Implement the Provider Protocol:**\
   Create a new module in `src/twat_fs/upload_providers/` that implements the `Provider` and `ProviderClient` protocols. Define methods such as `get_credentials()`, `get_provider()`, and `upload_file()` (and optionally `async_upload_file()`).
 
-- **Leverage Shared Utilities:**  
+- **Leverage Shared Utilities:**\
   Use your existing utilities (e.g., in `utils.py` for file validation and HTTP response handling) to ensure consistency with existing providers.
 
-- **Add to Provider Preference List:**  
+- **Add to Provider Preference List:**\
   Once implemented, add the new provider’s identifier to the `PROVIDERS_PREFERENCE` list so that it’s available in fallback scenarios.
 
 By following these steps, you can expand your upload functionality to support a broader range of file hosting services, providing flexibility to your users and increasing the robustness of your fallback system.
 
 Would you like to see a detailed example or further discussion on one of these proposals?
-
-
-
-
-
 
 # Proposing Additional Upload Service Integrations
 
@@ -61,11 +56,13 @@ Based on the codebase analysis, I'll propose several additional services that co
 ### 0.3. Current Upload Provider Architecture
 
 The project already supports multiple upload providers:
+
 - Simple file hosts (catbox.moe, litterbox, www0x0.st, uguu.se, bashupload.com, filebin.net, pixeldrain.com)
 - Cloud storage (Dropbox, AWS S3)
 - AI platforms (FAL.ai)
 
 The architecture includes:
+
 - A provider protocol that defines the interface for all upload providers
 - Shared utilities for HTTP requests, error handling, and file validation
 - A fallback system that tries alternative providers if one fails
@@ -75,11 +72,13 @@ The architecture includes:
 ### 1.1. Google Drive
 
 **Integration Approach:**
+
 - Use the Google Drive API with OAuth2 authentication
 - Support both simple file uploads and folder organization
 - Implement public sharing links with configurable permissions
 
 **Implementation Details:**
+
 ```python
 # src/twat_fs/upload_providers/gdrive.py
 from pathlib import Path
@@ -132,11 +131,13 @@ class GoogleDriveProvider(Provider, ProviderClient):
 ### 1.2. GitHub Gist/Repository
 
 **Integration Approach:**
+
 - Use GitHub API to create gists (for small text files) or repository files
 - Support both public and private uploads with configurable visibility
 - Generate direct links to raw content
 
 **Implementation Details:**
+
 ```python
 # src/twat_fs/upload_providers/github.py
 import os
@@ -184,11 +185,13 @@ class GitHubProvider(Provider, ProviderClient):
 ### 1.3. Imgur
 
 **Integration Approach:**
+
 - Use Imgur API for image uploads
 - Support both authenticated and anonymous uploads
 - Provide direct image links and album organization
 
 **Implementation Details:**
+
 ```python
 # src/twat_fs/upload_providers/imgur.py
 import os
@@ -239,11 +242,13 @@ class ImgurProvider(Provider, ProviderClient):
 ### 1.4. Azure Blob Storage
 
 **Integration Approach:**
+
 - Use Azure Storage SDK for blob uploads
 - Support container management and access policies
 - Generate SAS tokens for time-limited access
 
 **Implementation Details:**
+
 ```python
 # src/twat_fs/upload_providers/azure.py
 import os
@@ -294,11 +299,13 @@ class AzureBlobProvider(Provider, ProviderClient):
 ### 1.5. Cloudinary
 
 **Integration Approach:**
+
 - Use Cloudinary API for media uploads with transformation capabilities
 - Support image and video optimization
 - Provide CDN-backed URLs with transformation options
 
 **Implementation Details:**
+
 ```python
 # src/twat_fs/upload_providers/cloudinary.py
 import os
@@ -354,11 +361,13 @@ class CloudinaryProvider(Provider, ProviderClient):
 ### 1.6. Backblaze B2
 
 **Integration Approach:**
+
 - Use B2 SDK for object storage uploads
 - Support bucket management and lifecycle policies
 - Generate authorized URLs with expiration
 
 **Implementation Details:**
+
 ```python
 # src/twat_fs/upload_providers/b2.py
 import os
@@ -413,11 +422,13 @@ class B2Provider(Provider, ProviderClient):
 ### 1.7. Pastebin/Hastebin
 
 **Integration Approach:**
+
 - Use Pastebin/Hastebin APIs for text file uploads
 - Support syntax highlighting and expiration settings
 - Generate direct links to raw content
 
 **Implementation Details:**
+
 ```python
 # src/twat_fs/upload_providers/pastebin.py
 import os
@@ -466,41 +477,45 @@ class PastebinProvider(Provider, ProviderClient):
 To integrate these new providers:
 
 1. **Create provider modules** following the established pattern
-2. **Implement the Provider protocol** with required methods:
+
+1. **Implement the Provider protocol** with required methods:
+
    - `get_credentials()` - Fetch credentials from environment variables
    - `get_provider()` - Initialize and return provider client
    - `upload_file()` - Handle file uploads and return URLs
 
-3. **Add to PROVIDERS_PREFERENCE** in `src/twat_fs/upload_providers/__init__.py`
-4. **Add dependency options** to `pyproject.toml` for each provider
-5. **Create tests** for each new provider
+1. **Add to PROVIDERS_PREFERENCE** in `src/twat_fs/upload_providers/__init__.py`
+
+1. **Add dependency options** to `pyproject.toml` for each provider
+
+1. **Create tests** for each new provider
 
 ### 2.1. Key Benefits of These Additions
 
 1. **Diverse Storage Options**: From ephemeral pastes to permanent cloud storage
-2. **Media Specialization**: Providers optimized for specific content types (images, code, documents)
-3. **Enterprise Integration**: Support for major cloud platforms (Azure, Google)
-4. **Cost Flexibility**: Mix of free and paid services with different pricing models
-5. **Feature Diversity**: From simple file hosting to advanced media transformation
+1. **Media Specialization**: Providers optimized for specific content types (images, code, documents)
+1. **Enterprise Integration**: Support for major cloud platforms (Azure, Google)
+1. **Cost Flexibility**: Mix of free and paid services with different pricing models
+1. **Feature Diversity**: From simple file hosting to advanced media transformation
 
 These additions would significantly expand the utility of the upload functionality while maintaining the existing architecture's flexibility and robustness.
 
-
-
-
 ### 2.2. Key Points
+
 - It seems likely that Google Drive, SendSpace, and GitHub can be easily integrated into the upload functionality, given their APIs and existing Python libraries.
 - Research suggests Transfer.sh, File.io, and Anonfile are also viable, offering simple APIs for temporary file hosting.
 - The evidence leans toward Microsoft OneDrive, Box.com, MediaFire, pCloud, GitLab, Bitbucket, and IPFS as additional options, though they may require more setup.
 
----
+______________________________________________________________________
 
 ### 2.3. Direct Answer
 
 #### 2.3.1. Introduction
+
 The "twat-fs" package currently supports file uploads to services like Dropbox, Amazon S3, and several file hosting platforms. To expand this, you can integrate additional services that offer APIs for file uploads, providing more options for users. These new services should be easy to integrate, have reliable APIs, and cater to diverse needs like cloud storage, temporary hosting, or version control.
 
 #### 2.3.2. Proposed Services
+
 Here are some services that can be easily integrated into the upload functionality:
 
 - **Google Drive**: A popular cloud storage service with a robust API ([Google Drive API](https://developers.google.com/drive)), ideal for long-term storage and collaboration, though it requires setting up credentials.
@@ -513,20 +528,23 @@ Here are some services that can be easily integrated into the upload functionali
 These services cover a range of use cases, from robust cloud storage to temporary file sharing, enhancing the package's versatility. An unexpected detail is that GitHub, primarily for code, can also host files, offering version control benefits.
 
 #### 2.3.3. Considerations
+
 Some services, like Google Drive and OneDrive, may require more setup for authentication, while simpler providers like Transfer.sh and File.io align with existing "simple" providers in the package. Users can choose based on their needs, such as storage space, privacy, or ease of use.
 
----
+______________________________________________________________________
 
 ### 2.4. Survey Note: Detailed Analysis of Proposed Upload Services
 
 This section provides a comprehensive analysis of potential services for integration into the "twat-fs" package's upload functionality, expanding on the direct answer with detailed reasoning and evaluation. The analysis is structured to cover the selection process, categorization, and justification, ensuring a thorough understanding for developers and users.
 
 #### 2.4.1. Background and Context
+
 The "twat-fs" package, as observed from the provided repository, is a file system utility focused on robust and extensible file upload capabilities, supporting multiple providers such as Dropbox, Amazon S3, and various file hosting services like catbox.moe and filebin.net. The current providers, listed in the `PROVIDERS_PREFERENCE` in `src/twat_fs/upload_providers/__init__.py`, include bashupload.com, catbox.moe, Dropbox, FAL.ai, filebin.net, litterbox.catbox.moe, pixeldrain.com, Amazon S3, uguu.se, and 0x0.st. These providers follow a pattern where each has a module implementing the `ProviderClient` protocol, with methods like `upload_file` and possibly `async_upload_file`, often inheriting from `BaseProvider` for simple providers.
 
 The task is to propose additional services that can be easily integrated, meaning they should have accessible APIs, preferably with Python libraries, and minimal setup complexity to align with the existing structure. The analysis considers services that are reliable, have good uptime, and cater to diverse user needs, such as cloud storage, temporary hosting, or version-controlled file management.
 
 #### 2.4.2. Selection Process
+
 The selection process involved identifying popular file hosting and storage services, evaluating their APIs for ease of integration, and ensuring they are not already covered by the existing providers. The process considered:
 
 - **API Availability**: Services must offer APIs for file uploads, preferably with Python libraries or straightforward HTTP requests.
@@ -537,25 +555,27 @@ The selection process involved identifying popular file hosting and storage serv
 The initial list included cloud storage services (Google Drive, Microsoft OneDrive, Box.com), file hosting services (SendSpace, MediaFire, pCloud, Transfer.sh, File.io, Anonfile, Bayfiles), version control platforms (GitHub, GitLab, Bitbucket), and decentralized storage (IPFS). After evaluation, the focus was narrowed to balance simplicity and diversity, resulting in the proposed list.
 
 #### 2.4.3. Proposed Services and Categorization
+
 The proposed services are categorized into three main groups: cloud storage services, file hosting services, and version control platforms, with a note on decentralized storage for future consideration. Below is a detailed breakdown:
 
-| **Category**            | **Service**       | **Description**                                                                 | **API Details**                                                                 | **Ease of Integration**                     |
-|-------------------------|-------------------|---------------------------------------------------------------------------------|--------------------------------------------------------------------------------|---------------------------------------------|
-| Cloud Storage Services  | Google Drive      | Popular cloud storage with collaboration features, suitable for long-term use.  | Requires Google Drive API ([Google Drive API](https://developers.google.com/drive)), needs credentials setup. | Moderate, involves authentication flow.     |
-| Cloud Storage Services  | Microsoft OneDrive| Cloud storage from Microsoft, similar to Google Drive, with sharing options.    | Uses Microsoft Graph API, requires credentials ([Microsoft Graph](https://docs.microsoft.com/en-us/graph/)). | Moderate, authentication setup needed.      |
-| Cloud Storage Services  | Box.com           | Cloud storage service like Dropbox, with API for file uploads.                  | Box SDK available ([Box Developer](https://developer.box.com/)), needs credentials. | Moderate, similar to Dropbox.               |
-| File Hosting Services   | SendSpace         | Dedicated file hosting, provides direct download links.                         | API requires key ([SendSpace Developer](https://sendspace.com/developer)), simple HTTP requests. | High, minimal setup, API key based.         |
-| File Hosting Services   | MediaFire         | File hosting with API for uploads, offers download links.                       | Requires API key and secret ([MediaFire Docs](https://www.mediafire.com/docs/)). | High, straightforward with credentials.     |
-| File Hosting Services   | pCloud            | Cloud storage with API, focuses on privacy.                                     | Python library available ([pCloud SDK](https://www.pcloud.com/developers/)), needs credentials. | Moderate, authentication required.          |
-| File Hosting Services   | Transfer.sh       | Temporary file hosting, simple API for quick uploads.                           | HTTP POST based ([Transfer.sh](https://transfer.sh/)), no authentication needed. | Very high, aligns with simple providers.    |
-| File Hosting Services   | File.io           | File hosting with direct download links, API supported.                         | Simple API ([File.io Docs](https://file.io/docs)), minimal setup.               | Very high, easy integration.                |
-| File Hosting Services   | Anonfile          | File hosting service, provides API for uploads and links.                       | API documented ([Anonfile Docs](https://anonfile.com/docs)), simple HTTP.       | Very high, similar to existing simple providers. |
-| Version Control Platforms | GitHub          | Hosts files in repositories, offers version control, raw URLs for access.       | Uses GitHub API for file creation ([GitHub API](https://docs.github.com/en/rest)), needs token. | Moderate, requires repository and token.    |
-| Version Control Platforms | GitLab          | Similar to GitHub, hosts files with version control.                            | API for file uploads ([GitLab API](https://docs.gitlab.com/ee/api/)), needs token. | Moderate, similar to GitHub.                |
-| Version Control Platforms | Bitbucket       | Version control platform, can host files in repositories.                       | API for file operations ([Bitbucket API](https://developer.atlassian.com/bitbucket/api/2/reference/)), needs credentials. | Moderate, requires setup.                   |
-| Decentralized Storage   | IPFS             | Decentralized file system, files pinned to nodes for access.                    | Requires IPFS client, complex setup ([IPFS Docs](https://docs.ipfs.io/)).       | Low, more advanced, not user-friendly.      |
+| **Category**              | **Service**        | **Description**                                                                | **API Details**                                                                                                           | **Ease of Integration**                          |
+| ------------------------- | ------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Cloud Storage Services    | Google Drive       | Popular cloud storage with collaboration features, suitable for long-term use. | Requires Google Drive API ([Google Drive API](https://developers.google.com/drive)), needs credentials setup.             | Moderate, involves authentication flow.          |
+| Cloud Storage Services    | Microsoft OneDrive | Cloud storage from Microsoft, similar to Google Drive, with sharing options.   | Uses Microsoft Graph API, requires credentials ([Microsoft Graph](https://docs.microsoft.com/en-us/graph/)).              | Moderate, authentication setup needed.           |
+| Cloud Storage Services    | Box.com            | Cloud storage service like Dropbox, with API for file uploads.                 | Box SDK available ([Box Developer](https://developer.box.com/)), needs credentials.                                       | Moderate, similar to Dropbox.                    |
+| File Hosting Services     | SendSpace          | Dedicated file hosting, provides direct download links.                        | API requires key ([SendSpace Developer](https://sendspace.com/developer)), simple HTTP requests.                          | High, minimal setup, API key based.              |
+| File Hosting Services     | MediaFire          | File hosting with API for uploads, offers download links.                      | Requires API key and secret ([MediaFire Docs](https://www.mediafire.com/docs/)).                                          | High, straightforward with credentials.          |
+| File Hosting Services     | pCloud             | Cloud storage with API, focuses on privacy.                                    | Python library available ([pCloud SDK](https://www.pcloud.com/developers/)), needs credentials.                           | Moderate, authentication required.               |
+| File Hosting Services     | Transfer.sh        | Temporary file hosting, simple API for quick uploads.                          | HTTP POST based ([Transfer.sh](https://transfer.sh/)), no authentication needed.                                          | Very high, aligns with simple providers.         |
+| File Hosting Services     | File.io            | File hosting with direct download links, API supported.                        | Simple API ([File.io Docs](https://file.io/docs)), minimal setup.                                                         | Very high, easy integration.                     |
+| File Hosting Services     | Anonfile           | File hosting service, provides API for uploads and links.                      | API documented ([Anonfile Docs](https://anonfile.com/docs)), simple HTTP.                                                 | Very high, similar to existing simple providers. |
+| Version Control Platforms | GitHub             | Hosts files in repositories, offers version control, raw URLs for access.      | Uses GitHub API for file creation ([GitHub API](https://docs.github.com/en/rest)), needs token.                           | Moderate, requires repository and token.         |
+| Version Control Platforms | GitLab             | Similar to GitHub, hosts files with version control.                           | API for file uploads ([GitLab API](https://docs.gitlab.com/ee/api/)), needs token.                                        | Moderate, similar to GitHub.                     |
+| Version Control Platforms | Bitbucket          | Version control platform, can host files in repositories.                      | API for file operations ([Bitbucket API](https://developer.atlassian.com/bitbucket/api/2/reference/)), needs credentials. | Moderate, requires setup.                        |
+| Decentralized Storage     | IPFS               | Decentralized file system, files pinned to nodes for access.                   | Requires IPFS client, complex setup ([IPFS Docs](https://docs.ipfs.io/)).                                                 | Low, more advanced, not user-friendly.           |
 
 #### 2.4.4. Detailed Justification
+
 The proposed services were selected based on their alignment with the existing provider structure and user needs. Here's a detailed justification for each category:
 
 - **Cloud Storage Services (Google Drive, Microsoft OneDrive, Box.com)**: These services are widely used for long-term file storage and collaboration. They require authentication, which aligns with existing providers like Dropbox and S3, but offer additional features like file sharing permissions. Google Drive, for instance, has a free tier with 15GB, making it accessible, while OneDrive and Box.com cater to enterprise users. Integration involves setting up credentials, which is documented in their respective APIs ([Google Drive API](https://developers.google.com/drive), [Microsoft Graph](https://docs.microsoft.com/en-us/graph/), [Box Developer](https://developer.box.com/)).
@@ -567,21 +587,26 @@ The proposed services were selected based on their alignment with the existing p
 - **Decentralized Storage (IPFS)**: IPFS offers a unique decentralized approach, but its integration is more complex due to pinning files to nodes and ensuring availability. While interesting for future expansion, it's less user-friendly and not prioritized for easy integration ([IPFS Docs](https://docs.ipfs.io/)).
 
 #### 2.4.5. Prioritization and Recommendations
+
 Given the need for easy integration, the top recommendations are:
+
 - **Primary Recommendations**: Google Drive, SendSpace, GitHub, Transfer.sh, File.io. These cover cloud storage, simple hosting, and version control, with varying setup complexities.
 - **Secondary Recommendations**: Microsoft OneDrive, Box.com, MediaFire, pCloud, Anonfile, GitLab, Bitbucket. These offer additional options but may require more setup or have specific use cases.
 
 An unexpected detail is the inclusion of GitHub, primarily a code platform, which can host files, offering version control benefits not typically associated with file hosting services. This expands the package's scope to include repository-based file management.
 
 #### 2.4.6. Implementation Considerations
+
 For integration, new provider modules would be created in `src/twat_fs/upload_providers/`, following the existing pattern. Simple providers like Transfer.sh and File.io would inherit from `BaseProvider` and implement `upload_file_impl`, while cloud storage services like Google Drive would require handling authentication and possibly async operations. The package's existing structure, with environment variable-based credentials and utility functions in `utils.py`, supports this expansion.
 
 #### 2.4.7. Conclusion
+
 The proposed services enhance the "twat-fs" package by offering diverse options for file uploads, from temporary hosting to robust cloud storage and version-controlled repositories. Users can select based on their needs, such as storage space, privacy, or ease of use, ensuring the package remains versatile and user-friendly.
 
----
+______________________________________________________________________
 
 ### 2.5. Key Citations
+
 - [Google Drive API Documentation](https://developers.google.com/drive)
 - [SendSpace Developer Portal](https://sendspace.com/developer)
 - [GitHub REST API Documentation](https://docs.github.com/en/rest)
@@ -596,13 +621,6 @@ The proposed services enhance the "twat-fs" package by offering diverse options 
 - [Bitbucket API Reference](https://developer.atlassian.com/bitbucket/api/2/reference/)
 - [IPFS Official Documentation](https://docs.ipfs.io/)
 
-
-
-
-
-
-
-
 # Expanding File Upload Capabilities in twat-fs: Strategic Integration of Modern Storage Services
 
 The twat-fs package demonstrates an elegant abstraction layer for multi-provider file uploads, with existing implementations for services like Dropbox and AWS S3[1]. This technical analysis proposes twelve new service integrations across six categories, examining implementation requirements and architectural considerations for each.
@@ -610,7 +628,9 @@ The twat-fs package demonstrates an elegant abstraction layer for multi-provider
 ## 3. Cloud Storage Expansion
 
 ### 3.1. Google Drive Integration
+
 Google Drive's REST API supports OAuth2 authentication and resumable uploads. Implementation would require:
+
 ```python
 # google_drive.py
 PROVIDER_HELP = {
@@ -637,10 +657,13 @@ class GoogleDriveProvider(ProviderClient):
         ).execute()
         return file['webViewLink']
 ```
+
 Key considerations include OAuth token refresh handling and supporting Google Workspace domain restrictions[1].
 
 ### 3.2. Backblaze B2 Implementation
+
 Backblaze's S3-compatible API allows reuse of existing S3 provider logic with endpoint configuration:
+
 ```bash
 # Environment variables
 export AWS_ENDPOINT_URL=https://s3.us-west-002.backblazeb2.com
@@ -648,12 +671,15 @@ export AWS_S3_BUCKET=your-bucket
 export AWS_ACCESS_KEY_ID=002yourkey
 export AWS_SECRET_ACCESS_KEY=yourSecretKey
 ```
+
 This compatibility reduces implementation effort while adding Backblaze-specific error handling for rate limits[1].
 
 ## 4. Developer Platform Integrations
 
 ### 4.1. GitHub Gists API
+
 Text file sharing through GitHub's Gist API:
+
 ```python
 # github_gist.py
 PROVIDER_HELP = {
@@ -668,10 +694,13 @@ async def upload_file(path: Path) -> str:
     )
     return next(iter(gist.files.values())).raw_url
 ```
+
 Handles text files under 10MB with automatic gist management[1].
 
 ### 4.2. GitLab Snippet Support
+
 Similar to GitHub but with self-hosted instance support:
+
 ```python
 base_url = os.getenv('GITLAB_URL', 'https://gitlab.com')
 async with aiohttp.ClientSession(base_url) as session:
@@ -681,12 +710,15 @@ async with aiohttp.ClientSession(base_url) as session:
         data={'files[][content]': path.read_text()}
     )
 ```
+
 Supports enterprise deployments through environment configuration[1].
 
 ## 5. Image Optimization Services
 
 ### 5.1. Imgur API Integration
+
 Specialized image hosting with compression:
+
 ```python
 # imgur.py
 async def upload_image(path: Path) -> str:
@@ -698,10 +730,13 @@ async def upload_image(path: Path) -> str:
         ) as resp:
             return (await resp.json())['data']['link']
 ```
+
 Requires handling Imgur's specific API limits (1,250 uploads/day)[1].
 
 ### 5.2. Cloudinary Transformation
+
 Cloud-based image processing with upload:
+
 ```python
 # cloudinary.py
 params = {
@@ -711,12 +746,15 @@ params = {
 }
 signature = hashlib.sha256(f'{params}{os.getenv("CLOUDINARY_SECRET")}').hexdigest()
 ```
+
 Enables on-the-fly image transformations during upload[1].
 
 ## 6. Enterprise File Transfer
 
 ### 6.1. Aspera Faspex Integration
+
 High-speed transfer protocol implementation:
+
 ```python
 # aspera.py
 async def upload_large_file(path: Path):
@@ -727,10 +765,13 @@ async def upload_large_file(path: Path):
     )
     await proc.wait()
 ```
+
 Requires Aspera Connect CLI tools and special error handling for partial transfers[1].
 
 ### 6.2. Signiant Accelerator
+
 Enterprise-grade transfer protocol support:
+
 ```python
 class SigniantProvider(ProviderClient):
     def __init__(self):
@@ -746,12 +787,15 @@ class SigniantProvider(ProviderClient):
         )
         return job.monitor().get_url()
 ```
+
 Implements job monitoring and bandwidth optimization[1].
 
 ## 7. Decentralized Storage Options
 
 ### 7.1. IPFS via Pinata Cloud
+
 Distributed storage with persistence guarantees:
+
 ```python
 # ipfs.py
 async def pin_file(path: Path) -> str:
@@ -764,20 +808,26 @@ async def pin_file(path: Path) -> str:
         ) as resp:
             return f"ipfs://{(await resp.json())['IpfsHash']}"
 ```
+
 Supports both public gateways and private IPFS clusters[1].
 
 ### 7.2. Storj Decentralized S3
+
 Blockchain-based storage using S3 compatibility:
+
 ```bash
 export AWS_ENDPOINT_URL=https://gateway.storjshare.io
 export AWS_S3_PATH_STYLE=true
 ```
+
 Leverages existing S3 provider with custom endpoint configuration[1].
 
 ## 8. Specialized Hosting Services
 
 ### 8.1. npm Package Publishing
+
 Developer-centric package hosting:
+
 ```python
 # npm.py
 async def publish_file(path: Path):
@@ -788,10 +838,13 @@ async def publish_file(path: Path):
     await proc.wait()
     return f'https://npmjs.com/package/{path.stem}'
 ```
+
 Requires strict adherence to npm package format specifications[1].
 
 ### 8.2. WeTransfer API
+
 User-friendly file sharing implementation:
+
 ```python
 # wetransfer.py
 async def create_transfer(path: Path) -> str:
@@ -805,12 +858,15 @@ async def create_transfer(path: Path) -> str:
         await session.put(upload_url, data=path.read_bytes())
         return (await transfer.json())['url']
 ```
+
 Implements multi-step upload process with expiration handling[1].
 
 ## 9. Implementation Strategy
 
 ### 9.1. Protocol Compliance
+
 All new providers must implement the core Provider protocol:
+
 ```python
 class Provider(Protocol):
     @classmethod
@@ -823,21 +879,25 @@ class ProviderClient(Protocol):
     async def async_upload_file(self, path: Path) -> str: ...
     def upload_file(self, path: Path) -> str: ...
 ```
+
 This ensures compatibility with existing retry and fallback mechanisms[1].
 
 ### 9.2. Error Handling Matrix
+
 Service-specific exception mapping:
 
-| Service         | Retryable Errors                     | Fatal Errors                     |
-|-----------------|--------------------------------------|----------------------------------|
-| Google Drive    | Rate limits, 5xx errors             | Quota exceeded, Auth failures   |
-| Backblaze B2    | 429 Too Many Requests                | Invalid credentials, 403 Forbid |
-| GitHub Gists    | Secondary rate limits                | Invalid scopes, 401 Unauthorized|
+| Service      | Retryable Errors        | Fatal Errors                     |
+| ------------ | ----------------------- | -------------------------------- |
+| Google Drive | Rate limits, 5xx errors | Quota exceeded, Auth failures    |
+| Backblaze B2 | 429 Too Many Requests   | Invalid credentials, 403 Forbid  |
+| GitHub Gists | Secondary rate limits   | Invalid scopes, 401 Unauthorized |
 
 Standardized using the existing RetryableError/NonRetryableError hierarchy[1].
 
 ### 9.3. Performance Optimization
+
 Leverage existing utilities for common patterns:
+
 ```python
 from .utils import (
     chunked_upload,
@@ -856,6 +916,7 @@ class EnterpriseProvider(ProviderClient):
             data=path
         )
 ```
+
 Reuse of established patterns reduces implementation complexity[1].
 
 ## 10. Conclusion
@@ -863,11 +924,11 @@ Reuse of established patterns reduces implementation complexity[1].
 The proposed integrations expand twat-fs' capabilities across multiple domains while maintaining architectural consistency. Implementation priority should consider:
 
 1. Authentication complexity (OAuth2 vs API key)
-2. Enterprise demand (Aspera/Signiant)
-3. Community usage (GitHub/npm)
-4. Emerging technologies (IPFS/Storj)
+1. Enterprise demand (Aspera/Signiant)
+1. Community usage (GitHub/npm)
+1. Emerging technologies (IPFS/Storj)
 
-A phased rollout approach with metrics collection on provider usage would optimize maintenance efforts. All integrations should include: 
+A phased rollout approach with metrics collection on provider usage would optimize maintenance efforts. All integrations should include:
 
 - Environment variable documentation
 - Rate limit tracking
@@ -879,55 +940,44 @@ This expansion positions twat-fs as a universal file transfer solution adaptable
 Citations:
 [1] https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/3134098/8707773d-201a-4a0d-86a1-d4017414fc32/paste.txt
 
-
-
-
-
-
-
 Here are some services that could be easily integrated with the "upload" functionality of `twat-fs`, expanding its capabilities and user base:
 
 ### 10.1. Image and Media Hosting Services
 
-*   **Imgur:** A widely used image hosting service, especially popular in online communities. Integrating Imgur would allow users to easily upload and share images online, which is a common use case for file uploading tools. Imgur has a relatively straightforward API, making integration feasible.
-*   **Flickr:** Similar to Imgur but focused more on photography and professional images. Flickr integration could cater to users who need to share and host photos online, offering another specialized image hosting option.
+- **Imgur:** A widely used image hosting service, especially popular in online communities. Integrating Imgur would allow users to easily upload and share images online, which is a common use case for file uploading tools. Imgur has a relatively straightforward API, making integration feasible.
+- **Flickr:** Similar to Imgur but focused more on photography and professional images. Flickr integration could cater to users who need to share and host photos online, offering another specialized image hosting option.
 
 ### 10.2. Cloud Storage and Collaboration Platforms
 
-*   **Google Drive:** As a ubiquitous cloud storage service, Google Drive is an essential integration. It would enable users to upload files directly to their Google Drive accounts, leveraging Google's infrastructure for file management and sharing. Google provides a well-documented API for Drive, which simplifies integration.
-*   **OneDrive:** Microsoft's cloud storage solution, OneDrive, is another major platform. Integrating OneDrive would cater to users within the Microsoft ecosystem, providing seamless file uploads to their personal or organizational OneDrive storage. Like Google Drive, OneDrive also offers APIs for programmatic access.
-*   **Box:** Box is a cloud storage and collaboration platform often used by businesses. Integrating Box would target professional users who rely on Box for secure file sharing and management within organizations. Box provides robust APIs suitable for integration.
+- **Google Drive:** As a ubiquitous cloud storage service, Google Drive is an essential integration. It would enable users to upload files directly to their Google Drive accounts, leveraging Google's infrastructure for file management and sharing. Google provides a well-documented API for Drive, which simplifies integration.
+- **OneDrive:** Microsoft's cloud storage solution, OneDrive, is another major platform. Integrating OneDrive would cater to users within the Microsoft ecosystem, providing seamless file uploads to their personal or organizational OneDrive storage. Like Google Drive, OneDrive also offers APIs for programmatic access.
+- **Box:** Box is a cloud storage and collaboration platform often used by businesses. Integrating Box would target professional users who rely on Box for secure file sharing and management within organizations. Box provides robust APIs suitable for integration.
 
 ### 10.3. File Sharing and Transfer Services
 
-*   **WeTransfer:** A popular service for sending large files, WeTransfer focuses on ease of use and temporary file sharing. Integrating WeTransfer would allow users to quickly share files without requiring recipients to have an account, useful for one-off file transfers. WeTransfer has an API that can be used for integration.
-*   **Mega.nz:** Known for its security and encryption features, Mega.nz offers cloud storage and file sharing. Integration with Mega.nz would appeal to users who prioritize privacy and security when uploading and sharing files. Mega provides an API, although it might be more complex to integrate due to its encryption focus.
+- **WeTransfer:** A popular service for sending large files, WeTransfer focuses on ease of use and temporary file sharing. Integrating WeTransfer would allow users to quickly share files without requiring recipients to have an account, useful for one-off file transfers. WeTransfer has an API that can be used for integration.
+- **Mega.nz:** Known for its security and encryption features, Mega.nz offers cloud storage and file sharing. Integration with Mega.nz would appeal to users who prioritize privacy and security when uploading and sharing files. Mega provides an API, although it might be more complex to integrate due to its encryption focus.
 
 ### 10.4. Developer and Version Control Platforms
 
-*   **GitHub (Releases/Issues):** For developers, direct integration with GitHub to upload files to repository releases or issues would be highly valuable. This could streamline workflows for sharing binaries, assets, or attachments related to software projects directly within GitHub. GitHub's REST API supports file uploads to releases and issues.
-*   **GitLab (Releases/Issues):** Similar to GitHub, GitLab is a widely used platform for code hosting and collaboration. Integrating GitLab for file uploads to releases or issues would cater to GitLab users, offering similar benefits for developer workflows as GitHub integration. GitLab also has a comprehensive API for project and repository management.
+- **GitHub (Releases/Issues):** For developers, direct integration with GitHub to upload files to repository releases or issues would be highly valuable. This could streamline workflows for sharing binaries, assets, or attachments related to software projects directly within GitHub. GitHub's REST API supports file uploads to releases and issues.
+- **GitLab (Releases/Issues):** Similar to GitHub, GitLab is a widely used platform for code hosting and collaboration. Integrating GitLab for file uploads to releases or issues would cater to GitLab users, offering similar benefits for developer workflows as GitHub integration. GitLab also has a comprehensive API for project and repository management.
 
 ### 10.5. Considerations for Integration
 
 When considering these services for integration, it's important to evaluate:
 
-*   **API Availability and Documentation:**  Services with well-documented and accessible APIs are easier to integrate.
-*   **Authentication Methods:** Different services use various authentication methods (API keys, OAuth 2.0, etc.).  `twat-fs` needs to handle these securely and potentially provide user-friendly setup instructions.
-*   **Rate Limits and Usage Restrictions:** Understanding the service's rate limits and usage policies is crucial to ensure reliable integration and handle potential errors gracefully.
-*   **User Demand and Use Cases:** Prioritize services that align with the common use cases of `twat-fs` and are requested by users.
+- **API Availability and Documentation:** Services with well-documented and accessible APIs are easier to integrate.
+- **Authentication Methods:** Different services use various authentication methods (API keys, OAuth 2.0, etc.). `twat-fs` needs to handle these securely and potentially provide user-friendly setup instructions.
+- **Rate Limits and Usage Restrictions:** Understanding the service's rate limits and usage policies is crucial to ensure reliable integration and handle potential errors gracefully.
+- **User Demand and Use Cases:** Prioritize services that align with the common use cases of `twat-fs` and are requested by users.
 
 By integrating a selection of these services, `twat-fs` can become an even more versatile and powerful tool for file uploading across a wide range of platforms and use cases.
-
-
-
-
-
-
 
 The following providers can be integrated into the `twat-fs` package to enhance its file upload capabilities:
 
 1. **Google Drive**:
+
    - **Description**: Google Drive is a widely-used cloud storage service that offers robust file sharing and collaboration features.
    - **Integration**: Implementing Google Drive as a provider would allow users to upload files directly to their Google Drive accounts. This can be particularly useful for users who already use Google Drive for personal or business purposes.
    - **Dependencies**: The integration would require the `google-api-python-client` and `google-auth` libraries.
@@ -951,7 +1001,8 @@ The following providers can be integrated into the `twat-fs` package to enhance 
      print(f'File ID: {file.get("id")}')
      ```
 
-2. **OneDrive**:
+1. **OneDrive**:
+
    - **Description**: OneDrive is Microsoft's cloud storage service, integrated with Windows and Office 365.
    - **Integration**: Adding OneDrive as a provider would enable users to upload files to their OneDrive accounts, making it convenient for users within the Microsoft ecosystem.
    - **Dependencies**: The integration would require the `Office365-REST-Python-Client` library.
@@ -970,7 +1021,8 @@ The following providers can be integrated into the `twat-fs` package to enhance 
          print(f'File uploaded: {target_file.serverRelativeUrl}')
      ```
 
-3. **Mega.nz**:
+1. **Mega.nz**:
+
    - **Description**: Mega.nz is a cloud storage service known for its strong encryption and privacy features.
    - **Integration**: Integrating Mega.nz would provide users with a secure option for uploading files with end-to-end encryption.
    - **Dependencies**: The integration would require the `mega.py` library.
@@ -985,7 +1037,8 @@ The following providers can be integrated into the `twat-fs` package to enhance 
      print(f'File uploaded: {file.get("h")}')
      ```
 
-4. **pCloud**:
+1. **pCloud**:
+
    - **Description**: pCloud is a cloud storage service that offers a lifetime storage plan, making it a cost-effective option for long-term storage.
    - **Integration**: Adding pCloud as a provider would give users another reliable option for uploading files.
    - **Dependencies**: The integration would require the `pcloud` library.
@@ -1001,7 +1054,8 @@ The following providers can be integrated into the `twat-fs` package to enhance 
      print(f'File uploaded to folder ID: {folderid}')
      ```
 
-5. **Backblaze B2**:
+1. **Backblaze B2**:
+
    - **Description**: Backblaze B2 is a low-cost cloud storage service designed for large-scale data storage.
    - **Integration**: Integrating Backblaze B2 would provide users with an economical option for storing large amounts of data.
    - **Dependencies**: The integration would require the `b2` library.
@@ -1022,7 +1076,8 @@ The following providers can be integrated into the `twat-fs` package to enhance 
      print(f'File uploaded: {file_version.id_}')
      ```
 
-6. **DigitalOcean Spaces**:
+1. **DigitalOcean Spaces**:
+
    - **Description**: DigitalOcean Spaces is an object storage service compatible with the S3 API, making it a flexible option for users familiar with S3.
    - **Integration**: Adding DigitalOcean Spaces as a provider would give users another S3-compatible storage option.
    - **Dependencies**: The integration would require the `boto3` library.
@@ -1041,7 +1096,8 @@ The following providers can be integrated into the `twat-fs` package to enhance 
      print('File uploaded successfully')
      ```
 
-7. **Wasabi**:
+1. **Wasabi**:
+
    - **Description**: Wasabi is a hot cloud storage service designed to be a cost-effective alternative to Amazon S3.
    - **Integration**: Integrating Wasabi would provide users with another S3-compatible storage option.
    - **Dependencies**: The integration would require the `boto3` library.
@@ -1060,7 +1116,8 @@ The following providers can be integrated into the `twat-fs` package to enhance 
      print('File uploaded successfully')
      ```
 
-8. **Azure Blob Storage**:
+1. **Azure Blob Storage**:
+
    - **Description**: Azure Blob Storage is Microsoft's object storage solution for the cloud, designed for storing large amounts of unstructured data.
    - **Integration**: Adding Azure Blob Storage as a provider would give users a robust option for storing large amounts of data.
    - **Dependencies**: The integration would require the `azure-storage-blob` library.
@@ -1078,7 +1135,8 @@ The following providers can be integrated into the `twat-fs` package to enhance 
      print('File uploaded successfully')
      ```
 
-9. **Box**:
+1. **Box**:
+
    - **Description**: Box is a cloud content management and file sharing service designed for businesses.
    - **Integration**: Adding Box as a provider would give users a secure and collaborative option for storing files.
    - **Dependencies**: The integration would require the `boxsdk` library.
@@ -1097,31 +1155,24 @@ The following providers can be integrated into the `twat-fs` package to enhance 
      print(f'File uploaded: {new_file.id}')
      ```
 
-10. **Cloudflare R2**:
-    - **Description**: Cloudflare R2 is a scalable object storage service designed to be a cost-effective alternative to Amazon S3.
-    - **Integration**: Integrating Cloudflare R2 would provide users with another S3-compatible storage option.
-    - **Dependencies**: The integration would require the `boto3` library.
-    - **Authentication**: Users would need to provide their Cloudflare R2 access key and secret key for authentication.
-    - **Setup Instructions**:
-      ```python
-      import boto3
+1. **Cloudflare R2**:
 
-      session = boto3.session.Session()
-      client = session.client('s3',
-                               region_name='auto',
-                               endpoint_url='https://<account_id>.r2.cloudflarestorage.com',
-                               aws_access_key_id='access_key',
-                               aws_secret_access_key='secret_key')
-      client.upload_file('path/to/testfile.txt', 'bucket-name', 'testfile.txt')
-      print('File uploaded successfully')
-      ```
+   - **Description**: Cloudflare R2 is a scalable object storage service designed to be a cost-effective alternative to Amazon S3.
+   - **Integration**: Integrating Cloudflare R2 would provide users with another S3-compatible storage option.
+   - **Dependencies**: The integration would require the `boto3` library.
+   - **Authentication**: Users would need to provide their Cloudflare R2 access key and secret key for authentication.
+   - **Setup Instructions**:
+     ```python
+     import boto3
+
+     session = boto3.session.Session()
+     client = session.client('s3',
+                              region_name='auto',
+                              endpoint_url='https://<account_id>.r2.cloudflarestorage.com',
+                              aws_access_key_id='access_key',
+                              aws_secret_access_key='secret_key')
+     client.upload_file('path/to/testfile.txt', 'bucket-name', 'testfile.txt')
+     print('File uploaded successfully')
+     ```
 
 By integrating these providers, the `twat-fs` package can offer a more comprehensive set of file upload options, catering to a wider range of user preferences and requirements.
-
-
-
-
-
-
-
-

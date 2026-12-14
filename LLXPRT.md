@@ -41,23 +41,25 @@ The upload system revolves around a **provider protocol** pattern:
 
 1. **`upload_providers/protocols.py`** — Defines `Provider` and `ProviderClient` Protocols, plus `ProviderHelp` TypedDict. Every provider module must satisfy these protocols.
 
-2. **Each provider module** (e.g., `catbox.py`, `s3.py`) exports four things:
+1. **Each provider module** (e.g., `catbox.py`, `s3.py`) exports four things:
+
    - `PROVIDER_HELP: ProviderHelp` — metadata dict (setup instructions, max_size, retention, auth_required)
    - `get_credentials() -> dict | None` — checks env vars, returns `None` if unavailable
    - `get_provider(credentials) -> ProviderClient` — instantiates the client
    - `upload_file(file_path, ...) -> str` — module-level upload function
 
-3. **`upload_providers/factory.py`** — `ProviderFactory` singleton dynamically imports provider modules, validates they have required attributes, caches them.
+1. **`upload_providers/factory.py`** — `ProviderFactory` singleton dynamically imports provider modules, validates they have required attributes, caches them.
 
-4. **`upload_providers/simple.py`** — Base classes: `BaseProvider` (ABC), `AsyncBaseProvider` (wraps async→sync), `SyncBaseProvider` (wraps sync→async). Concrete providers subclass one of these.
+1. **`upload_providers/simple.py`** — Base classes: `BaseProvider` (ABC), `AsyncBaseProvider` (wraps async→sync), `SyncBaseProvider` (wraps sync→async). Concrete providers subclass one of these.
 
-5. **`upload_providers/core.py`** — Retry decorators (`@with_retry`, `@with_async_retry`), error types (`RetryableError` vs `NonRetryableError`), URL validation, timing metrics.
+1. **`upload_providers/core.py`** — Retry decorators (`@with_retry`, `@with_async_retry`), error types (`RetryableError` vs `NonRetryableError`), URL validation, timing metrics.
 
-6. **`upload_providers/__init__.py`** — `PROVIDERS_PREFERENCE` list defines fallback order. Anonymous providers first (catbox, litterbox, x0at, ...), authenticated last (fal, s3, dropbox).
+1. **`upload_providers/__init__.py`** — `PROVIDERS_PREFERENCE` list defines fallback order. Anonymous providers first (catbox, litterbox, x0at, ...), authenticated last (fal, s3, dropbox).
 
 ### Upload Orchestration
 
 **`upload.py`** is the main upload entrypoint:
+
 - `upload_file()` tries providers in `PROVIDERS_PREFERENCE` order with circular fallback
 - Each provider gets retry attempts with exponential backoff
 - `RetryableError` → retry same provider; `NonRetryableError` → skip to next
@@ -67,6 +69,7 @@ The upload system revolves around a **provider protocol** pattern:
 ### Async/Sync Bridge
 
 **`upload_providers/async_utils.py`** provides:
+
 - `@to_sync` / `@to_async` decorators for wrapping functions either direction
 - `run_async()` handles event loop detection and reuse
 - `gather_with_concurrency()` for semaphore-limited parallel async ops
@@ -74,6 +77,7 @@ The upload system revolves around a **provider protocol** pattern:
 ### CLI
 
 **`cli.py`** uses `fire` for the CLI (`twat-fs` command). Key commands:
+
 - `twat-fs upload FILE [--provider PROVIDER]` — upload a file
 - `twat-fs upload_provider status [PROVIDER_ID] [--online]` — show provider status
 - Provider list bracket notation: `--provider "[s3,dropbox,catbox]"`
@@ -95,10 +99,10 @@ Authenticated (require env vars): fal (`FAL_KEY`), s3 (`AWS_S3_BUCKET`, `AWS_DEF
 ## Adding a New Provider
 
 1. Create `src/twat_fs/upload_providers/<name>.py`
-2. Subclass `AsyncBaseProvider` or `SyncBaseProvider` from `simple.py`
-3. Export module-level: `PROVIDER_HELP`, `get_credentials()`, `get_provider()`, `upload_file()`
-4. Add the provider name to `PROVIDERS_PREFERENCE` in `upload_providers/__init__.py`
-5. Optionally add metadata to `data/fileshare.toml`
+1. Subclass `AsyncBaseProvider` or `SyncBaseProvider` from `simple.py`
+1. Export module-level: `PROVIDER_HELP`, `get_credentials()`, `get_provider()`, `upload_file()`
+1. Add the provider name to `PROVIDERS_PREFERENCE` in `upload_providers/__init__.py`
+1. Optionally add metadata to `data/fileshare.toml`
 
 ## Key Conventions
 

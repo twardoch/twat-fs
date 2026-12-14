@@ -321,6 +321,7 @@ class RetryableError(ProviderError):
 ```
 
 Common causes:
+
 - Network timeouts
 - Rate limiting
 - Temporary server errors (5xx)
@@ -336,6 +337,7 @@ class NonRetryableError(ProviderError):
 ```
 
 Common causes:
+
 - Authentication failures
 - File too large
 - Invalid file type

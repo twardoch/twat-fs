@@ -14,7 +14,7 @@ These providers work out of the box without any configuration:
 - **litterbox** - litter.catbox.moe (1GB limit, temporary)
 - **www0x0** - 0x0.st (512MB limit)
 - **uguu** - uguu.se (128MB limit, temporary)
-- **bashupload** - bashupload.com 
+- **bashupload** - bashupload.com
 - **filebin** - filebin.net (temporary)
 - **pixeldrain** - pixeldrain.com
 
@@ -31,25 +31,29 @@ These providers require configuration before use:
 ### Dropbox Configuration
 
 1. **Get an Access Token**
+
    - Go to [Dropbox App Console](https://www.dropbox.com/developers/apps)
    - Create a new app or use an existing one
    - Generate an access token
 
-2. **Set Environment Variable**
+1. **Set Environment Variable**
+
    ```bash
    export DROPBOX_ACCESS_TOKEN="your_access_token_here"
    ```
 
-3. **Advanced OAuth2 Setup (Optional)**
-   
+1. **Advanced OAuth2 Setup (Optional)**
+
    If you need token refresh capabilities:
+
    ```bash
    export DROPBOX_REFRESH_TOKEN="your_refresh_token"
    export DROPBOX_APP_KEY="your_app_key"
    export DROPBOX_APP_SECRET="your_app_secret"
    ```
 
-4. **Test Configuration**
+1. **Test Configuration**
+
    ```bash
    twat-fs upload_provider status dropbox --online
    ```
@@ -57,37 +61,43 @@ These providers require configuration before use:
 ### AWS S3 Configuration
 
 1. **Set Required Environment Variables**
+
    ```bash
    # Required
    export AWS_S3_BUCKET="your-bucket-name"
    export AWS_DEFAULT_REGION="us-east-1"  # or your preferred region
    ```
 
-2. **Configure Authentication (Choose One Method)**
+1. **Configure Authentication (Choose One Method)**
 
    **Option A: Access Keys**
+
    ```bash
    export AWS_ACCESS_KEY_ID="your_access_key_id"
    export AWS_SECRET_ACCESS_KEY="your_secret_access_key"
    ```
 
    **Option B: AWS CLI Configuration**
+
    ```bash
    aws configure
    # Follow the prompts to enter your credentials
    ```
 
    **Option C: IAM Roles (for EC2/Lambda)**
+
    - No configuration needed if running on AWS with proper IAM roles
 
-3. **Optional: S3-Compatible Services**
-   
+1. **Optional: S3-Compatible Services**
+
    For MinIO, DigitalOcean Spaces, etc.:
+
    ```bash
    export AWS_ENDPOINT_URL="https://your-s3-compatible-endpoint.com"
    ```
 
-4. **Test Configuration**
+1. **Test Configuration**
+
    ```bash
    twat-fs upload_provider status s3 --online
    ```
@@ -95,15 +105,18 @@ These providers require configuration before use:
 ### Fal.ai Configuration
 
 1. **Get API Credentials**
+
    - Sign up at [fal.ai](https://fal.ai)
    - Get your API key from the dashboard
 
-2. **Set Environment Variable**
+1. **Set Environment Variable**
+
    ```bash
    export FAL_KEY="your_key_id:your_key_secret"
    ```
 
-3. **Test Configuration**
+1. **Test Configuration**
+
    ```bash
    twat-fs upload_provider status fal --online
    ```
@@ -115,11 +128,13 @@ These providers require configuration before use:
 The recommended way to configure providers is through environment variables.
 
 **Temporary (current session only):**
+
 ```bash
 export AWS_S3_BUCKET="my-bucket"
 ```
 
 **Persistent (add to shell profile):**
+
 ```bash
 # Add to ~/.bashrc, ~/.zshrc, or equivalent
 echo 'export AWS_S3_BUCKET="my-bucket"' >> ~/.bashrc
@@ -127,11 +142,13 @@ source ~/.bashrc
 ```
 
 **Windows Command Prompt:**
+
 ```cmd
 set AWS_S3_BUCKET=my-bucket
 ```
 
 **Windows PowerShell:**
+
 ```powershell
 $env:AWS_S3_BUCKET = "my-bucket"
 ```
@@ -163,6 +180,7 @@ export $(cat .env | xargs)
 ### S3 Advanced Configuration
 
 **Custom Object Naming:**
+
 ```bash
 # Upload with custom prefix
 twat-fs upload file.jpg --provider s3 --remote_path "images/2024/"
@@ -171,6 +189,7 @@ twat-fs upload file.jpg --provider s3 --remote_path "images/2024/"
 ```
 
 **Access Control:**
+
 ```python
 # In Python code, you can pass additional S3 parameters
 from twat_fs import upload_file
@@ -194,11 +213,13 @@ twat-fs upload document.pdf --provider dropbox --remote_path "/Documents/Work/"
 ### 1. Never Hardcode Credentials
 
 ❌ **Bad:**
+
 ```python
 token = "sk-1234567890abcdef"  # Never do this!
 ```
 
 ✅ **Good:**
+
 ```python
 import os
 token = os.environ.get("DROPBOX_ACCESS_TOKEN")
@@ -224,6 +245,7 @@ For production environments, consider using:
 ### 4. Rotate Credentials Regularly
 
 Set up a rotation schedule:
+
 ```bash
 # Example: Check credential age
 aws iam list-access-keys --user-name upload-user
@@ -246,16 +268,19 @@ twat-fs upload_provider status s3 --online
 ### Common Issues
 
 **"Provider not configured"**
+
 - Check environment variables are set
 - Verify variable names are correct (case-sensitive)
 - Ensure no extra spaces in values
 
 **"Authentication failed"**
+
 - Verify credentials are valid
 - Check token hasn't expired
 - Ensure proper permissions are granted
 
 **"Bucket not found" (S3)**
+
 - Verify bucket name is correct
 - Check region is set correctly
 - Ensure bucket exists and is accessible
@@ -309,6 +334,7 @@ RUN export $(cat .env | xargs)
 ### CI/CD Configuration
 
 **GitHub Actions:**
+
 ```yaml
 - name: Upload artifacts
   env:

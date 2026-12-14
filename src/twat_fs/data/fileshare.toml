@@ -1,10 +1,6 @@
 title = "Anonymous Programmatic File Upload Services"
 date = "2026-02-21"
-sources = [
-    "01fileshare.md",
-    "02fileshare.md",
-    "03fileshare.md",
-]
+sources = ["01fileshare.md", "02fileshare.md", "03fileshare.md"]
 
 [[services]]
 name = "0x0.st"
@@ -24,15 +20,10 @@ upload_curl_info = "POST your file as multipart form data. The @ tells curl to r
 download_curl = "curl -O RETURNED_URL"
 download_curl_info = "The upload prints a single URL to stdout (e.g. https://0x0.st/AbCd.png). Copy that URL and pass it to curl -O to download. The -O flag saves it with the original filename."
 response_format = "text"
-features = [
-    "open-source",
-    "stdin-pipe",
-    "secret-urls",
-    "custom-expiry",
-]
+features = ["open-source", "stdin-pipe", "secret-urls", "custom-expiry"]
 caveats = [
-    "Report 01 flagged user-agent restrictions; reports 02 and 03 confirm working",
-    "Retention decreases as file size increases",
+  "Report 01 flagged user-agent restrictions; reports 02 and 03 confirm working",
+  "Retention decreases as file size increases",
 ]
 open_source_url = "https://github.com/mia-0/0x0"
 notes = "Gold standard. Widely used in Linux communities, Neovim plugins, Arch diagnostics. Returns bare URL."
@@ -69,13 +60,11 @@ upload_curl_info = "POST with two form fields: reqtype=fileupload tells the API 
 download_curl = "curl -O RETURNED_URL"
 download_curl_info = "The upload prints a direct-link URL to stdout (e.g. https://files.catbox.moe/abc123.png). That URL is a permanent hotlink — curl -O downloads it, or paste it in a browser."
 response_format = "text"
-features = [
-    "hotlink",
-]
+features = ["hotlink"]
 caveats = [
-    "Has a list of allowed file types (most common types work)",
-    "Run by anonymous admins, donation-funded",
-    "Cloudflare-fronted; docs page may be hard to reach directly",
+  "Has a list of allowed file types (most common types work)",
+  "Run by anonymous admins, donation-funded",
+  "Cloudflare-fronted; docs page may be hard to reach directly",
 ]
 notes = "Permanent anonymous hosting. Very popular on imageboards and social media. Large ecosystem of third-party wrappers (Python, Node, Rust, Bash)."
 
@@ -110,9 +99,7 @@ upload_curl_info = "Same as catbox.moe but adds time=24h to set expiry. Valid ti
 download_curl = "curl -O RETURNED_URL"
 download_curl_info = "The upload prints a direct-link URL to stdout (e.g. https://litter.catbox.moe/abc123.zip). Download with curl -O or open in browser. Link expires after the chosen time."
 response_format = "text"
-features = [
-    "custom-expiry",
-]
+features = ["custom-expiry"]
 caveats = []
 notes = "Temporary counterpart to catbox.moe. Same reliable infrastructure. 5x larger size limit than catbox."
 
@@ -147,9 +134,7 @@ download_curl = "curl -O RETURNED_URL"
 download_curl_info = "The upload prints a download URL to stdout (e.g. https://temp.sh/AbCdEf/backup.tar.gz). Download with curl -O or wget."
 response_format = "text"
 features = []
-caveats = [
-    "Only reported in 03fileshare.md; single-source verification",
-]
+caveats = ["Only reported in 03fileshare.md; single-source verification"]
 notes = "Dead simple PUT upload, spiritual successor to transfer.sh. Largest free temporary storage among reliable services."
 
 [services.test_result]
@@ -186,9 +171,9 @@ download_curl_info = "Extract the 'id' value from the upload JSON response (e.g.
 response_format = "json"
 features = []
 caveats = [
-    "Only reported in 03fileshare.md; single-source verification",
-    "Download URL requires extracting 'id' from JSON response",
-    "Premium accounts available but not required",
+  "Only reported in 03fileshare.md; single-source verification",
+  "Download URL requires extracting 'id' from JSON response",
+  "Premium accounts available but not required",
 ]
 notes = "Extremely generous limits for anonymous use. 20 GB per file, ~90 day retention. Also supports POST."
 
@@ -224,12 +209,10 @@ upload_curl_info = "POST your file as multipart form data to the API endpoint. R
 download_curl = "curl -OJ RETURNED_URL"
 download_curl_info = "Extract the 'link' value from the upload JSON response. That URL is a direct download link. Use curl -OJ or paste in a browser."
 response_format = "json"
-features = [
-    "encryption-at-rest",
-]
+features = ["encryption-at-rest"]
 caveats = [
-    "Only reported in 02fileshare.md; single-source verification",
-    "API limit is 100 MB vs 200 MB via web UI",
+  "Only reported in 02fileshare.md; single-source verification",
+  "API limit is 100 MB vs 200 MB via web UI",
 ]
 notes = "Privacy-focused. Files stored encrypted in AWS S3. JSON response includes deleteLink for removal."
 
@@ -264,13 +247,8 @@ upload_curl_info = "POST your file as multipart form data. Replace YOURFILE with
 download_curl = "curl -O RETURNED_URL"
 download_curl_info = "The upload prints a short URL to stdout (e.g. https://x0.at/AbCd.txt). Download with curl -O or open in browser."
 response_format = "text"
-features = [
-    "open-source",
-    "stdin-pipe",
-]
-caveats = [
-    "Report 03 lists max size as 'Unknown'; report 02 confirms 512 MiB",
-]
+features = ["open-source", "stdin-pipe"]
+caveats = ["Report 03 lists max size as 'Unknown'; report 02 confirms 512 MiB"]
 open_source_url = "https://github.com/x0-at"
 notes = "Austrian 0x0.st-style service. Supports netcat and ssh uploads. Open source."
 
@@ -305,13 +283,11 @@ upload_curl_info = "POST your file using the array-style field name files[]. Rep
 download_curl = "curl -O RETURNED_URL"
 download_curl_info = "Extract the 'url' from the JSON response (a list of objects). That URL is a direct download link. Download with curl -O or open in browser."
 response_format = "json"
-features = [
-    "open-source",
-]
+features = ["open-source"]
 caveats = [
-    "Conflicting retention info: report 02 says 3h, report 03 says 24h",
-    "Report 03 lists max size as 100 MB; report 02 says 128 MiB",
-    "IP and hash logged until file expiry",
+  "Conflicting retention info: report 02 says 3h, report 03 says 24h",
+  "Report 03 lists max size as 100 MB; report 02 says 128 MiB",
+  "IP and hash logged until file expiry",
 ]
 open_source_url = "https://github.com/nokonoko/Uguu"
 notes = "Pomf-style host run by Pomf AB (Sweden). Supports JSON, CSV, text, HTML output formats."
@@ -350,8 +326,8 @@ response_format = "text"
 single_download = true
 features = []
 caveats = [
-    "File deleted after first download",
-    "Only reported in 02fileshare.md; single-source verification",
+  "File deleted after first download",
+  "Only reported in 02fileshare.md; single-source verification",
 ]
 notes = "New CLI-first service. Good for one-time transfers. 3 GB is generous but single-download limits reusability."
 
@@ -366,9 +342,7 @@ download_time_s = 0.052
 upload_http_status = 200
 download_http_status = 200
 integrity_verified = true
-notes = [
-    "single-download service; verification download will consume the link",
-]
+notes = ["single-download service; verification download will consume the link"]
 
 [[services]]
 name = "tempfile.org"
@@ -389,13 +363,8 @@ upload_curl_info = "POST your file with an expiryHours field (valid: 1, 6, 24, 4
 download_curl = "curl -OJ RETURNED_URL"
 download_curl_info = "Extract the 'url' from files[0] in the JSON response (e.g. https://tempfile.org/XXXX/). The exact direct-download URL format is unclear — the page URL may require a browser. Try appending the filename to the URL."
 response_format = "json"
-features = [
-    "custom-expiry",
-    "malware-scan",
-]
-caveats = [
-    "Rate limit: 200 uploads per hour",
-]
+features = ["custom-expiry", "malware-scan"]
+caveats = ["Rate limit: 200 uploads per hour"]
 notes = "Modern API (v2.1). Supports upload-from-URL and malware scanning. Only in report 02."
 
 [services.test_result]
@@ -431,9 +400,9 @@ download_curl_info = "The upload JSON returns a page URL like http://tmpfiles.or
 response_format = "json"
 features = []
 caveats = [
-    "Direct download URL requires inserting /dl/ into the returned path",
-    "Very short retention (60 min) limits usefulness",
-    "Only reported in 03fileshare.md; single-source verification",
+  "Direct download URL requires inserting /dl/ into the returned path",
+  "Very short retention (60 min) limits usefulness",
+  "Only reported in 03fileshare.md; single-source verification",
 ]
 notes = "Ultra-short retention. Good only for ephemeral sharing where you control both ends."
 
@@ -468,14 +437,12 @@ download_curl = "curl -LO RETURNED_URL"
 download_curl_info = "If the upload succeeds, extract the 'link' value from the JSON. That link is a ONE-TIME download — the file is deleted after the first download. Use curl -LO (follow redirects) to save it."
 response_format = "json"
 single_download = true
-features = [
-    "custom-expiry",
-]
+features = ["custom-expiry"]
 caveats = [
-    "Report 01 says broken (redirect loop)",
-    "Report 02 says working",
-    "Report 03 says partial with reliability issues",
-    "May require API key for consistent access",
+  "Report 01 says broken (redirect loop)",
+  "Report 02 says working",
+  "Report 03 says partial with reliability issues",
+  "May require API key for consistent access",
 ]
 notes = "One-time self-destructing links. Conflicting reliability reports. Use with caution."
 
@@ -491,9 +458,7 @@ upload_http_status = 404
 download_http_status = 0
 integrity_verified = false
 error = "No URL in response (HTTP 404)"
-notes = [
-    "single-download service; verification download will consume the link",
-]
+notes = ["single-download service; verification download will consume the link"]
 
 [[services]]
 name = "gofile.io"
@@ -516,9 +481,9 @@ download_curl_info = "The upload returns JSON with a 'downloadPage' URL (e.g. ht
 response_format = "json"
 features = []
 caveats = [
-    "Two-step upload: must fetch server name first",
-    "Download page requires JavaScript (no direct file link for anon uploads)",
-    "Guest files may move to cold storage after 10 days",
+  "Two-step upload: must fetch server name first",
+  "Download page requires JavaScript (no direct file link for anon uploads)",
+  "Guest files may move to cold storage after 10 days",
 ]
 notes = "Very large size limit but two-step process and JS-only download page reduce usability for automation."
 
@@ -535,7 +500,7 @@ download_http_status = 200
 integrity_verified = false
 error = "MD5 mismatch: expected 1dcdb15ac643af4d185c301634431633, got ad98830937258a475eb70549523eb157 (downloaded 8421 bytes)"
 notes = [
-    "download page requires JS; direct file link may not work without token",
+  "download page requires JS; direct file link may not work without token",
 ]
 
 [[services]]
@@ -559,10 +524,10 @@ download_curl_info = "Extract the 'downloadLink' from the JSON response (e.g. ht
 response_format = "json"
 features = []
 caveats = [
-    "Report 01 says working (no auth)",
-    "Report 02 says API now requires X-User-Id and X-Auth-Token headers",
-    "Report 03 says working (no auth), may route through api.secretme.cn",
-    "Chinese-operated; CDN routing may vary by region",
+  "Report 01 says working (no auth)",
+  "Report 02 says API now requires X-User-Id and X-Auth-Token headers",
+  "Report 03 says working (no auth), may route through api.secretme.cn",
+  "Chinese-operated; CDN routing may vary by region",
 ]
 notes = "Conflicting auth reports. May work without auth in some regions. Treat as unreliable for automation."
 
@@ -593,8 +558,8 @@ auth_required = false
 method = "POST"
 features = []
 caveats = [
-    "Report 01 says browser-only (requires JavaScript)",
-    "Report 03 says has API but unreliable availability",
+  "Report 01 says browser-only (requires JavaScript)",
+  "Report 03 says has API but unreliable availability",
 ]
 notes = "Inconsistent availability. Not recommended for automation."
 
@@ -611,10 +576,10 @@ auth_required = true
 method = "POST"
 features = []
 caveats = [
-    "Original AnonFiles went offline mid-2025",
-    "AnonFilesNew now requires API key",
-    "Clone reliability varies wildly",
-    "Rate limits: 500 files/50 GB per hour, 5000 files/100 GB per day (historical)",
+  "Original AnonFiles went offline mid-2025",
+  "AnonFilesNew now requires API key",
+  "Clone reliability varies wildly",
+  "Rate limits: 500 files/50 GB per hour, 5000 files/100 GB per day (historical)",
 ]
 notes = "Ecosystem of clones (BayFiles, OpenLoad, VShare, Lolabits). Most now require API keys. Avoid for anonymous use."
 
@@ -628,12 +593,8 @@ max_size = "10 GB (historical)"
 retention = "14 days (historical)"
 auth_required = false
 method = "PUT"
-features = [
-    "open-source",
-]
-caveats = [
-    "Persistent connectivity issues since 2024",
-]
+features = ["open-source"]
+caveats = ["Persistent connectivity issues since 2024"]
 open_source_url = "https://github.com/dutchcoders/transfer.sh"
 notes = "Legendary service, now unreliable as hosted. Self-hosting the open-source Go code still works."
 
@@ -648,9 +609,7 @@ retention = "unknown"
 auth_required = false
 method = "POST"
 features = []
-caveats = [
-    "Domain is for sale",
-]
+caveats = ["Domain is for sale"]
 notes = "Completely defunct."
 
 [[services]]
@@ -663,12 +622,8 @@ max_size = "unknown"
 retention = "unknown"
 auth_required = false
 method = "POST"
-features = [
-    "open-source",
-]
-caveats = [
-    "Returns 404",
-]
+features = ["open-source"]
+caveats = ["Returns 404"]
 notes = "Open-source code exists but hosted service is dead."
 
 [[services]]
@@ -682,9 +637,7 @@ retention = "unknown"
 auth_required = false
 method = "POST"
 features = []
-caveats = [
-    "Over quota on Google App Engine since ~2023",
-]
+caveats = ["Over quota on Google App Engine since ~2023"]
 notes = "Text-only pastebin. Dead since ~2023."
 
 [[services]]
@@ -698,9 +651,7 @@ retention = "unknown"
 auth_required = false
 method = "POST"
 features = []
-caveats = [
-    "Shows 'Taking a break' since ~2023",
-]
+caveats = ["Shows 'Taking a break' since ~2023"]
 notes = "Text-only pastebin. On hiatus indefinitely."
 
 [[services]]
@@ -714,9 +665,7 @@ retention = "7 days (historical)"
 auth_required = false
 method = "browser-only"
 features = []
-caveats = [
-    "Returns ads instead of API responses",
-]
+caveats = ["Returns ads instead of API responses"]
 notes = "Was browser-only even when functional. Now serves ads."
 
 [[services]]
@@ -729,13 +678,11 @@ max_size = "10 GB (server) / unlimited (P2P)"
 retention = "24 hours"
 auth_required = false
 method = "browser-only"
-features = [
-    "encryption-at-rest",
-]
+features = ["encryption-at-rest"]
 caveats = [
-    "No programmatic API whatsoever",
-    "Browser-only with E2E encryption",
-    "Technically working but excluded from ranking due to no CLI support",
+  "No programmatic API whatsoever",
+  "Browser-only with E2E encryption",
+  "Technically working but excluded from ranking due to no CLI support",
 ]
 notes = "Excellent browser-based E2E encrypted sharing. Zero CLI usability. Listed last because this report covers programmatic uploads only."
 
@@ -756,9 +703,7 @@ download_curl = "curl RETURNED_URL"
 download_curl_info = "The upload prints a paste URL to stdout (e.g. https://dpaste.com/XXXXX). Append .txt for raw text: curl https://dpaste.com/XXXXX.txt"
 response_format = "text"
 features = []
-caveats = [
-    "Text/code snippets only, not binary files",
-]
+caveats = ["Text/code snippets only, not binary files"]
 notes = "Pastebin. Text only."
 
 [[services]]
@@ -776,12 +721,8 @@ upload_curl_info = "Pipe your text into curl. The --data-binary @- reads raw byt
 download_curl = "curl RETURNED_URL"
 download_curl_info = "The upload prints a paste URL to stdout (e.g. https://paste.rs/AbC). That URL returns the raw text directly — just curl it."
 response_format = "text"
-features = [
-    "stdin-pipe",
-]
-caveats = [
-    "Text/code snippets only, not binary files",
-]
+features = ["stdin-pipe"]
+caveats = ["Text/code snippets only, not binary files"]
 notes = "Pastebin. Text only."
 
 [[services]]
@@ -799,10 +740,6 @@ upload_curl_info = "Pipe your text into curl. The '<-' reads the form field from
 download_curl = "curl RETURNED_URL"
 download_curl_info = "The upload prints a paste URL to stdout (e.g. https://clbin.com/AbCdE). That URL returns the raw text directly — just curl it."
 response_format = "text"
-features = [
-    "stdin-pipe",
-]
-caveats = [
-    "Text/code snippets only, not binary files",
-]
+features = ["stdin-pipe"]
+caveats = ["Text/code snippets only, not binary files"]
 notes = "Pastebin. Text only."

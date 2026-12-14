@@ -14,12 +14,12 @@ These options can be used with any twat-fs command:
 twat-fs [global_options] <command> [command_options]
 ```
 
-| Option | Description |
-|--------|-------------|
-| `--help`, `-h` | Show help message and exit |
-| `--version` | Show version information |
-| `--verbose`, `-v` | Enable verbose output |
-| `--quiet`, `-q` | Suppress non-error output |
+| Option            | Description                |
+| ----------------- | -------------------------- |
+| `--help`, `-h`    | Show help message and exit |
+| `--version`       | Show version information   |
+| `--verbose`, `-v` | Enable verbose output      |
+| `--quiet`, `-q`   | Suppress non-error output  |
 
 ## Commands
 
@@ -28,22 +28,24 @@ twat-fs [global_options] <command> [command_options]
 Upload a file to a storage provider.
 
 **Syntax:**
+
 ```bash
 twat-fs upload <file_path> [options]
 ```
 
 **Arguments:**
+
 - `file_path` - Path to the file to upload (required)
 
 **Options:**
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `--provider` | str\|list | auto | Provider(s) to use. Can be a single provider or comma-separated list in brackets |
-| `--remote_path` | str | None | Remote path/prefix for the uploaded file (provider-dependent) |
-| `--unique` | flag | False | Add timestamp to filename to ensure uniqueness |
-| `--force` | flag | False | Force overwrite if file exists (provider-dependent) |
-| `--fragile` | flag | False | Fail immediately without fallback if provider fails |
+| Option          | Type      | Default | Description                                                                      |
+| --------------- | --------- | ------- | -------------------------------------------------------------------------------- |
+| `--provider`    | str\|list | auto    | Provider(s) to use. Can be a single provider or comma-separated list in brackets |
+| `--remote_path` | str       | None    | Remote path/prefix for the uploaded file (provider-dependent)                    |
+| `--unique`      | flag      | False   | Add timestamp to filename to ensure uniqueness                                   |
+| `--force`       | flag      | False   | Force overwrite if file exists (provider-dependent)                              |
+| `--fragile`     | flag      | False   | Fail immediately without fallback if provider fails                              |
 
 **Examples:**
 
@@ -68,6 +70,7 @@ twat-fs upload critical.doc --provider s3 --fragile
 ```
 
 **Exit Codes:**
+
 - `0` - Upload successful
 - `1` - General error
 - `2` - File not found
@@ -80,6 +83,7 @@ twat-fs upload critical.doc --provider s3 --fragile
 Manage upload providers.
 
 **Subcommands:**
+
 - `list` - List available providers
 - `status` - Check provider status
 
@@ -88,11 +92,13 @@ Manage upload providers.
 List all available (configured) providers.
 
 **Syntax:**
+
 ```bash
 twat-fs upload_provider list
 ```
 
 **Example:**
+
 ```bash
 $ twat-fs upload_provider list
 Available providers:
@@ -108,19 +114,21 @@ Available providers:
 Check the status of one or all providers.
 
 **Syntax:**
+
 ```bash
 twat-fs upload_provider status [provider_name] [options]
 ```
 
 **Arguments:**
+
 - `provider_name` - Name of the provider to check (optional)
 
 **Options:**
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `--online` | flag | False | Perform online test by uploading a test file |
-| `--verbose` | flag | False | Show detailed setup instructions |
+| Option      | Type | Default | Description                                  |
+| ----------- | ---- | ------- | -------------------------------------------- |
+| `--online`  | flag | False   | Perform online test by uploading a test file |
+| `--verbose` | flag | False   | Show detailed setup instructions             |
 
 **Examples:**
 
@@ -139,6 +147,7 @@ twat-fs upload_provider status --online
 ```
 
 **Output Format:**
+
 ```
 Provider: s3
 Status: ✓ Ready
@@ -151,11 +160,13 @@ Test: Upload 1.2s, Download 0.5s (when --online used)
 Show version information.
 
 **Syntax:**
+
 ```bash
 twat-fs version
 ```
 
 **Example:**
+
 ```bash
 $ twat-fs version
 twat-fs 2.5.4
@@ -165,18 +176,18 @@ twat-fs 2.5.4
 
 Valid provider names for use with `--provider`:
 
-| Provider | Name | Type |
-|----------|------|------|
-| Catbox | `catbox` | Simple |
-| Litterbox | `litterbox` | Simple |
-| 0x0.st | `www0x0` | Simple |
-| Uguu | `uguu` | Simple |
-| Bashupload | `bashupload` | Simple |
-| Filebin | `filebin` | Simple |
-| Pixeldrain | `pixeldrain` | Simple |
-| Dropbox | `dropbox` | Authenticated |
-| AWS S3 | `s3` | Authenticated |
-| Fal.ai | `fal` | Authenticated |
+| Provider   | Name         | Type          |
+| ---------- | ------------ | ------------- |
+| Catbox     | `catbox`     | Simple        |
+| Litterbox  | `litterbox`  | Simple        |
+| 0x0.st     | `www0x0`     | Simple        |
+| Uguu       | `uguu`       | Simple        |
+| Bashupload | `bashupload` | Simple        |
+| Filebin    | `filebin`    | Simple        |
+| Pixeldrain | `pixeldrain` | Simple        |
+| Dropbox    | `dropbox`    | Authenticated |
+| AWS S3     | `s3`         | Authenticated |
+| Fal.ai     | `fal`        | Authenticated |
 
 ## Environment Variables
 
@@ -184,30 +195,33 @@ Configure twat-fs behavior and providers:
 
 ### General Settings
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `LOGURU_LEVEL` | Log level (DEBUG, INFO, WARNING, ERROR) | INFO |
-| `TWAT_FS_TIMEOUT` | Upload timeout in seconds | 300 |
-| `TWAT_FS_DEFAULT_PROVIDER` | Default provider if none specified | catbox |
+| Variable                   | Description                             | Default |
+| -------------------------- | --------------------------------------- | ------- |
+| `LOGURU_LEVEL`             | Log level (DEBUG, INFO, WARNING, ERROR) | INFO    |
+| `TWAT_FS_TIMEOUT`          | Upload timeout in seconds               | 300     |
+| `TWAT_FS_DEFAULT_PROVIDER` | Default provider if none specified      | catbox  |
 
 ### Provider Credentials
 
 **Dropbox:**
+
 - `DROPBOX_ACCESS_TOKEN` - Dropbox API access token (required)
 - `DROPBOX_REFRESH_TOKEN` - OAuth2 refresh token (optional)
 - `DROPBOX_APP_KEY` - Dropbox app key (optional)
 - `DROPBOX_APP_SECRET` - Dropbox app secret (optional)
 
 **AWS S3:**
+
 - `AWS_S3_BUCKET` - S3 bucket name (required)
 - `AWS_DEFAULT_REGION` - AWS region (required)
-- `AWS_ACCESS_KEY_ID` - AWS access key (required*)
-- `AWS_SECRET_ACCESS_KEY` - AWS secret key (required*)
+- `AWS_ACCESS_KEY_ID` - AWS access key (required\*)
+- `AWS_SECRET_ACCESS_KEY` - AWS secret key (required\*)
 - `AWS_ENDPOINT_URL` - Custom S3 endpoint (optional)
 
 \* Not required if using IAM roles or AWS CLI configuration
 
 **Fal.ai:**
+
 - `FAL_KEY` - Fal.ai API key in format "key_id:key_secret" (required)
 
 ## Configuration Files
@@ -215,6 +229,7 @@ Configure twat-fs behavior and providers:
 While twat-fs doesn't directly read configuration files, you can use shell features:
 
 **.env file:**
+
 ```bash
 # .env
 DROPBOX_ACCESS_TOKEN=xxx
@@ -223,6 +238,7 @@ AWS_DEFAULT_REGION=us-east-1
 ```
 
 **Loading:**
+
 ```bash
 # Bash/Zsh
 export $(cat .env | xargs)
@@ -251,6 +267,7 @@ twat-fs upload file.jpg --provider "[s3,dropbox,catbox]"
 ### Shell Integration
 
 **Bash Completion:**
+
 ```bash
 # Add to ~/.bashrc
 complete -W "upload upload_provider version" twat-fs
@@ -258,6 +275,7 @@ complete -W "list status" twat-fs_upload_provider
 ```
 
 **Aliases:**
+
 ```bash
 # Add to ~/.bashrc or ~/.zshrc
 alias tfu='twat-fs upload'
@@ -268,6 +286,7 @@ alias tfs='twat-fs upload --provider s3'
 ### Scripting Examples
 
 **Upload with error handling:**
+
 ```bash
 #!/bin/bash
 file="$1"
@@ -287,6 +306,7 @@ fi
 ```
 
 **Batch upload with logging:**
+
 ```bash
 #!/bin/bash
 log_file="uploads_$(date +%Y%m%d_%H%M%S).log"
@@ -302,6 +322,7 @@ done
 ```
 
 **Provider fallback with custom order:**
+
 ```bash
 #!/bin/bash
 # Try fast providers first, then reliable ones
@@ -314,6 +335,7 @@ twat-fs upload "$1" --provider "$providers"
 ### Standard Output
 
 Default output shows only the URL:
+
 ```bash
 $ twat-fs upload file.jpg
 https://files.catbox.moe/abc123.jpg
@@ -322,6 +344,7 @@ https://files.catbox.moe/abc123.jpg
 ### Verbose Output
 
 With `-v` or `--verbose`:
+
 ```
 [2024-01-15 14:30:22] INFO: Starting upload of file.jpg
 [2024-01-15 14:30:22] INFO: File size: 2.5 MB
@@ -336,6 +359,7 @@ With `-v` or `--verbose`:
 ### Error Output
 
 Errors are printed to stderr:
+
 ```bash
 $ twat-fs upload missing.jpg
 Error: File not found: missing.jpg
@@ -344,6 +368,7 @@ Error: File not found: missing.jpg
 ### Machine-Readable Output
 
 For scripting, parse the URL from stdout:
+
 ```bash
 url=$(twat-fs upload file.jpg 2>/dev/null)
 if [ $? -eq 0 ]; then
@@ -354,16 +379,19 @@ fi
 ## Performance Tips
 
 ### Provider Selection
+
 - Use `--fragile` to fail fast when you know the provider should work
 - Order providers by reliability and speed in fallback lists
 - Use simple providers for small files, authenticated for large
 
 ### Optimization
+
 - Pre-configure environment variables in shell profile
 - Use provider-specific paths to organize uploads
 - Monitor provider performance with `--online` tests
 
 ### Debugging
+
 - Use `LOGURU_LEVEL=DEBUG` for detailed logs
 - Test providers individually before using in scripts
 - Check provider status pages for outages
@@ -371,6 +399,7 @@ fi
 ## Common Patterns
 
 ### Development Workflow
+
 ```bash
 # Quick share of build artifact
 twat-fs upload dist/app.zip --provider catbox
@@ -382,6 +411,7 @@ twat-fs upload dist/app-v1.2.3.zip \
 ```
 
 ### Backup Script
+
 ```bash
 #!/bin/bash
 # Daily backup to S3
@@ -394,6 +424,7 @@ twat-fs upload "$backup_file" \
 ```
 
 ### CI/CD Integration
+
 ```yaml
 # GitHub Actions example
 - name: Upload artifacts

@@ -7,13 +7,13 @@ license = 'MIT'
 keywords = ['file-upload', 'fal', 'dropbox', 's3', 'twat']
 dynamic = ['version']
 classifiers = [
-    "Development Status :: 4 - Beta",
-    "Programming Language :: Python",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: Implementation :: CPython",
-    "Programming Language :: Python :: Implementation :: PyPy",
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Programming Language :: Python :: Implementation :: PyPy",
 ]
 dependencies = [
   'aiohappyeyeballs>=2.5.0',
@@ -82,9 +82,9 @@ dev = [
 ]
 
 docs = [
-    "mkdocs>=1.6.0",
-    "mkdocs-material>=9.5.0",
-    "mkdocstrings[python]>=0.27.0",
+  "mkdocs>=1.6.0",
+  "mkdocs-material>=9.5.0",
+  "mkdocstrings[python]>=0.27.0",
 ]
 test = [
   'pytest>=8.3.4',
@@ -130,9 +130,17 @@ requires = ['hatchling>=1.27.0', 'hatch-vcs>=0.4.0']
 
 [tool.hatch.build]
 exclude = [
-    "AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md",
-    "GEMINI.md", "copilot-instructions.md", ".cursorrules", ".cursor/rules/",
-    ".omc/", ".specstory/", "ruvector.db*",
+  "AGENTS.md",
+  "AGENTS.override.md",
+  "CLAUDE.md",
+  "CLAUDE.local.md",
+  "GEMINI.md",
+  "copilot-instructions.md",
+  ".cursorrules",
+  ".cursor/rules/",
+  ".omc/",
+  ".specstory/",
+  "ruvector.db*",
 ]
 
 [tool.hatch.build.hooks.vcs]
@@ -140,10 +148,10 @@ version-file = 'src/twat_fs/__version__.py'
 
 [tool.hatch.build.targets.wheel]
 include = [
-    'src/twat_fs/**/*.py',
-    'src/twat/**/*.py',
-    'src/twat_fs/py.typed',
-    'src/twat_fs/data/*.jpg', # Ensure data files are included
+  'src/twat_fs/**/*.py',
+  'src/twat/**/*.py',
+  'src/twat_fs/py.typed',
+  'src/twat_fs/data/*.jpg', # Ensure data files are included
 ]
 packages = ['src/twat_fs', 'src/twat']
 
@@ -200,10 +208,7 @@ dependencies = [
 python = '3.10'
 
 [tool.hatch.envs.hatch-test]
-extra-dependencies = [
-  'pytest-asyncio>=0.25.3',
-  'responses>=0.25.6',
-]
+extra-dependencies = ['pytest-asyncio>=0.25.3', 'responses>=0.25.6']
 
 [tool.hatch.envs.test.scripts]
 bench = 'python -m pytest -v -p no:briefcase tests/test_benchmark.py --benchmark-only'
@@ -230,7 +235,7 @@ warn_return_any = true
 warn_unreachable = true
 warn_unused_configs = true
 warn_unused_ignores = true
-ignore_missing_imports = true # Added from mypy.ini
+ignore_missing_imports = true      # Added from mypy.ini
 
 # Per-module overrides (from mypy.ini)
 overrides = [
@@ -248,58 +253,58 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = [
-    "A",
-    "ARG",
-    "B",
-    "C",
-    "DTZ",
-    "E",
-    "EM",
-    "F",
-    "FBT",
-    "I",
-    "ICN",
-    "ISC",
-    "N",
-    "PLC",
-    "PLE",
-    "PLR",
-    "PLW",
-    "Q",
-    "RUF",
-    "S",
-    "T",
-    "TID",
-    "UP",
-    "W",
-    "YTT",
+  "A",
+  "ARG",
+  "B",
+  "C",
+  "DTZ",
+  "E",
+  "EM",
+  "F",
+  "FBT",
+  "I",
+  "ICN",
+  "ISC",
+  "N",
+  "PLC",
+  "PLE",
+  "PLR",
+  "PLW",
+  "Q",
+  "RUF",
+  "S",
+  "T",
+  "TID",
+  "UP",
+  "W",
+  "YTT",
 ]
 ignore = [
-    "ARG001",
-    "ARG002",
-    "ARG004",
-    "ARG005",
-    "B904",
-    "C901",
-    "DTZ005",
-    "E501",
-    "F401",
-    "F811",
-    "FBT001",
-    "FBT002",
-    "FBT003",
-    "I001",
-    "ISC001",
-    "N803",
-    "PLR0911",
-    "PLR0912",
-    "PLR0913",
-    "PLR0915",
-    "PLR2004",
-    "S311",
-    "S603",
-    "S607",
-    "T201",
+  "ARG001",
+  "ARG002",
+  "ARG004",
+  "ARG005",
+  "B904",
+  "C901",
+  "DTZ005",
+  "E501",
+  "F401",
+  "F811",
+  "FBT001",
+  "FBT002",
+  "FBT003",
+  "I001",
+  "ISC001",
+  "N803",
+  "PLR0911",
+  "PLR0912",
+  "PLR0913",
+  "PLR0915",
+  "PLR2004",
+  "S311",
+  "S603",
+  "S607",
+  "T201",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -314,36 +319,33 @@ twat_fs = ['src/twat_fs', '*/twat-fs/src/twat_fs']
 exclude_lines = [
   'no cov',
   '''if __name__ == '__main__':''',
-    'if TYPE_CHECKING:',
+  'if TYPE_CHECKING:',
 ]
 
 [tool.coverage.run]
 branch = true
 omit = ['src/twat_fs/__about__.py']
 parallel = true
-source_pkgs = [
-    'twat_fs',
-    'tests',
-]
+source_pkgs = ['twat_fs', 'tests']
 [tool.pytest.ini_options]
 addopts = '-v --durations=10 -p no:briefcase -m "not online"'
 asyncio_mode = 'auto'
 asyncio_default_fixture_loop_scope = 'function'
 console_output_style = 'progress'
 filterwarnings = [
-    'ignore::DeprecationWarning',
-    'ignore::UserWarning',
-    'ignore:Unable to refresh access token without refresh token and app key:UserWarning',
+  'ignore::DeprecationWarning',
+  'ignore::UserWarning',
+  'ignore:Unable to refresh access token without refresh token and app key:UserWarning',
 ]
 log_cli = true
 log_cli_level = 'INFO'
 markers = [
-    "benchmark: marks tests as benchmarks (select with '-m benchmark')",
-    "unit: mark a test as a unit test",
-    "integration: mark a test as an integration test",
-    "slow: marks tests as slow (select with '-m slow')",
-    "online: marks tests that require internet access",
-    "requires_api_key: marks tests that require API keys",
+  "benchmark: marks tests as benchmarks (select with '-m benchmark')",
+  "unit: mark a test as a unit test",
+  "integration: mark a test as an integration test",
+  "slow: marks tests as slow (select with '-m slow')",
+  "online: marks tests that require internet access",
+  "requires_api_key: marks tests that require API keys",
 ]
 norecursedirs = [
   '.*',

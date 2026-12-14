@@ -15,6 +15,7 @@ twat-fs <command> [arguments] [options]
 ```
 
 Main commands:
+
 - `upload` - Upload a file
 - `upload_provider` - Manage upload providers
 - `version` - Show version information
@@ -30,6 +31,7 @@ twat-fs upload <file_path>
 ```
 
 Example:
+
 ```bash
 twat-fs upload photo.jpg
 # Output: https://files.catbox.moe/abc123.jpg
@@ -44,6 +46,7 @@ twat-fs upload <file_path> --provider <provider_name>
 ```
 
 Examples:
+
 ```bash
 # Upload to Litterbox (temporary storage)
 twat-fs upload document.pdf --provider litterbox
@@ -64,16 +67,18 @@ twat-fs upload <file_path> --provider "[provider1,provider2,provider3]"
 ```
 
 Example:
+
 ```bash
 # Try S3 first, then Dropbox, then catbox
 twat-fs upload important.doc --provider "[s3,dropbox,catbox]"
 ```
 
 The system will:
+
 1. Try to upload to S3
-2. If S3 fails, try Dropbox
-3. If Dropbox fails, try catbox
-4. Return the URL from the first successful upload
+1. If S3 fails, try Dropbox
+1. If Dropbox fails, try catbox
+1. Return the URL from the first successful upload
 
 ### Upload Options
 
@@ -121,6 +126,7 @@ twat-fs upload_provider list
 ```
 
 Output:
+
 ```
 Available providers:
   ✓ catbox      - Simple file host (200MB limit)
@@ -139,6 +145,7 @@ twat-fs upload_provider status <provider_name>
 ```
 
 Example:
+
 ```bash
 twat-fs upload_provider status s3
 # Output: Provider 's3' is ready for use
@@ -153,6 +160,7 @@ twat-fs upload_provider status <provider_name> --online
 ```
 
 Example:
+
 ```bash
 twat-fs upload_provider status dropbox --online
 # Output: Provider 'dropbox' test successful (upload: 1.2s, download: 0.5s)

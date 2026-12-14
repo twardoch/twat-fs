@@ -11,10 +11,10 @@ This guide covers testing strategies, tools, and best practices for twat-fs.
 twat-fs follows these testing principles:
 
 1. **Comprehensive Coverage**: Aim for >95% code coverage
-2. **Fast Feedback**: Unit tests should run quickly
-3. **Isolation**: Mock external dependencies
-4. **Real-World Testing**: Integration tests with actual providers
-5. **Continuous Testing**: Tests run on every commit
+1. **Fast Feedback**: Unit tests should run quickly
+1. **Isolation**: Mock external dependencies
+1. **Real-World Testing**: Integration tests with actual providers
+1. **Continuous Testing**: Tests run on every commit
 
 ## Test Structure
 

@@ -15,9 +15,10 @@ twat-fs upload myfile.jpg
 ```
 
 This will:
+
 1. Upload your file to catbox.moe (the default provider)
-2. Return a URL where your file can be accessed
-3. The URL will be printed to the console
+1. Return a URL where your file can be accessed
+1. The URL will be printed to the console
 
 ## Basic Usage Examples
 
@@ -190,22 +191,26 @@ Total time: 2.3s
 ## Tips and Best Practices
 
 1. **Provider Selection**
+
    - Use simple providers (catbox, 0x0) for quick, anonymous uploads
    - Use authenticated providers (S3, Dropbox) for important files
    - Use temporary providers (litterbox, uguu) for sensitive data
 
-2. **File Size Limits**
+1. **File Size Limits**
+
    - catbox: 200MB
    - 0x0.st: 512MB
    - litterbox: 1GB
    - S3/Dropbox: No practical limit
 
-3. **Performance**
+1. **Performance**
+
    - Simple providers are generally faster
    - Authenticated providers offer more features but may be slower
    - Use `--fragile` to fail fast if you don't want fallback delays
 
-4. **Security**
+1. **Security**
+
    - Anonymous providers don't require authentication but offer no access control
    - Files uploaded to simple providers are publicly accessible
    - Use authenticated providers for sensitive data
