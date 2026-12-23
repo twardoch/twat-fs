@@ -522,7 +522,10 @@ def upload_file(
             msg = f"Invalid provider: {redact(p)}"
             raise ValueError(msg)
 
-        reject_destination_options(p, current_options.remote_path, current_options.unique, current_options.force)
+        destination = current_options.remote_path
+        if destination is None and p in ("s3", "dropbox"):
+            destination = path.name  # These providers use the local name as the destination.
+        reject_destination_options(p, destination, current_options.unique, current_options.force)
 
     for name in dict.fromkeys(providers):
         try:

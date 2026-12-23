@@ -267,3 +267,15 @@ def test_status_redacts_identifier_secret(monkeypatch: pytest.MonkeyPatch) -> No
     with patch("twat_fs.upload_providers.factory.logger") as log:
         result = setup_provider("private_provider_id")
     assert "private_provider_id" not in result.explanation + str(log.mock_calls)
+
+
+@pytest.mark.parametrize("provider", ["s3", "dropbox"])
+def test_invalid_local_name_is_rejected_before_any_provider(tmp_path: Path, provider: str) -> None:
+    path = tmp_path / r"archive\..\file.txt"
+    path.touch()
+    with (
+        patch("twat_fs.upload.ProviderFactory.create_provider") as create,
+        pytest.raises(ValueError, match="remote_path must be relative"),
+    ):
+        upload_file(path, provider=["x0at", provider])
+    create.assert_not_called()
