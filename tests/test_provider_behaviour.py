@@ -30,7 +30,7 @@ def test_status_when_provider_dependencies_missing_then_output_names_extra(
     provider: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     with (
-        patch("twat_fs.upload._get_provider_module", return_value=None),
+        patch("twat_fs.upload.get_provider_module", return_value=None),
         patch("twat_fs.upload.get_provider_help", return_value=None),
     ):
         TwatFS().upload_provider.status(provider)
