@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 from typing import TypedDict, TYPE_CHECKING
 from urllib import parse
 
@@ -155,7 +155,7 @@ class DropboxClient(BaseProvider):
 
             # Add timestamp for unique filenames
             if unique:
-                timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+                timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
                 name, ext = os.path.splitext(remote_path)
                 remote_path = f"{name}_{timestamp}{ext}"
 
@@ -302,7 +302,7 @@ class DropboxClient(BaseProvider):
         return cls._get_credentials_cached()  # type: ignore[misc]
 
     @classmethod
-    @ucache(maxsize=10, ttl=300)  # type: ignore[arg-type] # Cache credentials for 5 minutes
+    @ucache(maxsize=10, ttl=300)  # Memory only: credentials must never reach disk
     def _get_credentials_cached(cls) -> dict[str, Any] | None:
         """Cached implementation of get_credentials."""
         return cls._get_credentials_uncached()

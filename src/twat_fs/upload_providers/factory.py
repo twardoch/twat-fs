@@ -45,7 +45,7 @@ class ProviderFactory:
         return ProviderFactory._get_provider_module_impl(provider_name)  # type: ignore[arg-type]
 
     @staticmethod
-    @ucache(maxsize=50)  # type: ignore[arg-type]
+    @ucache(maxsize=50)
     def _get_provider_module_impl(provider_name: str) -> Provider | None:
         return ProviderFactory._get_provider_module_uncached(provider_name)
 

@@ -8,7 +8,7 @@ Provides common functionality for retrying uploads, handling errors, and managin
 import asyncio
 import functools
 import time
-from enum import Enum
+from enum import Enum, StrEnum
 from pathlib import Path
 from typing import (
     TypeVar,
@@ -23,30 +23,12 @@ import aiohttp
 from loguru import logger
 
 try:
-    from twat_cache import ucache as _ucache_impl
-
-    def ucache(*args: Any, **kwargs: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-        """Apply ucache, falling back to no-op if cache backend factory OR decoration fails."""
-        try:
-            inner = _ucache_impl(*args, **kwargs)
-        except Exception as exc:
-            logger.debug(f"ucache factory unavailable: {exc}")
-            return lambda fn: fn
-
-        def safe_decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
-            try:
-                return inner(fn)
-            except Exception as exc:
-                logger.debug(f"ucache decoration failed for {getattr(fn, '__name__', '<fn>')}: {exc}")
-                return fn
-
-        return safe_decorator
-
+    from twat_cache import ucache
 except ImportError:
 
-    def ucache(*_args: Any, **_kwargs: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-        """No-op fallback when twat_cache is not installed."""
-        return lambda fn: fn
+    def ucache(func: Callable[..., Any] | None = None, **_kwargs: Any) -> Any:  # type: ignore[no-redef,misc]
+        """No-op stand-in for ``twat_cache.ucache``, used bare or with arguments."""
+        return (lambda fn: fn) if func is None else func
 
 
 from twat_fs.upload_providers.provider_types import UploadResult
@@ -142,7 +124,7 @@ class TimingMetrics(NamedTuple):
         }
 
 
-class RetryStrategy(str, Enum):
+class RetryStrategy(StrEnum):
     """Retry strategies for upload attempts."""
 
     EXPONENTIAL = "exponential"
@@ -237,7 +219,7 @@ def with_async_retry(
     return decorator
 
 
-def validate_file(func: UploadCallable[P, T_co]) -> UploadCallable[P, T_co]:
+def validate_file[**P, T_co](func: UploadCallable[P, T_co]) -> UploadCallable[P, T_co]:
     """
     Decorator to validate file existence and permissions before upload.
     """
@@ -270,7 +252,7 @@ def validate_file(func: UploadCallable[P, T_co]) -> UploadCallable[P, T_co]:
     return wrapper
 
 
-def sync_to_async(func: UploadCallable[P, T_co]) -> AsyncUploadCallable[P, T_co]:
+def sync_to_async[**P, T_co](func: UploadCallable[P, T_co]) -> AsyncUploadCallable[P, T_co]:
     """
     Convert a synchronous upload function to an async one.
     """
@@ -282,7 +264,7 @@ def sync_to_async(func: UploadCallable[P, T_co]) -> AsyncUploadCallable[P, T_co]
     return wrapper
 
 
-def async_to_sync(func: AsyncUploadCallable[P, T_co]) -> UploadCallable[P, T_co]:
+def async_to_sync[**P, T_co](func: AsyncUploadCallable[P, T_co]) -> UploadCallable[P, T_co]:
     """
     Convert an async upload function to a synchronous one.
     """
@@ -311,7 +293,7 @@ class NonRetryableError(UploadError):
     """Error that should not be retried (e.g., invalid credentials)."""
 
 
-@ucache(ttl=86400)  # type: ignore[arg-type] # Cache for 24 hours
+@ucache(ttl=86400)  # Successful checks are remembered for 24 hours; failures raise and are not cached
 async def validate_url(url: str, timeout: aiohttp.ClientTimeout = URL_CHECK_TIMEOUT) -> bool:
     """
     Validate that a URL is accessible.
@@ -378,7 +360,7 @@ async def ensure_url_accessible(url: str) -> UploadResult:
     raise RetryableError(msg)
 
 
-def with_url_validation(
+def with_url_validation[**P](
     func: Callable[P, Awaitable[str | UploadResult]],
 ) -> Callable[P, Awaitable[UploadResult]]:
     """
@@ -401,7 +383,7 @@ def with_url_validation(
     return wrapper
 
 
-def with_timing(func: Callable[P, Awaitable[T_co]]) -> Callable[P, Awaitable[T_co]]:
+def with_timing[**P, T_co](func: Callable[P, Awaitable[T_co]]) -> Callable[P, Awaitable[T_co]]:
     """
     Decorator to add timing metrics to upload results.
 
