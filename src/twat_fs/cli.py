@@ -1,7 +1,3 @@
-#!/usr/bin/env -S uv run
-# /// script
-# dependencies = ["fire", "loguru", "rich"]
-# ///
 # this_file: src/twat_fs/cli.py
 
 """
@@ -13,17 +9,15 @@ from __future__ import annotations
 import hashlib
 import os
 import sys
-from functools import partial
 from importlib import metadata
 from pathlib import Path
 
-import fire
 import requests
-from fire.decorators import SetParseFns
 from loguru import logger
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
+from twat.common.cli import run_cli
 
 from twat_fs.upload_providers.core import UnverifiedUploadError, redact
 from twat_fs.upload import (
@@ -71,26 +65,6 @@ def _verify_download(url: str, local_path: Path) -> None:
     if remote_hash != local_hash:
         msg = f"Download check failed: hash mismatch (local={local_hash}, remote={remote_hash})"
         raise RuntimeError(msg)
-
-
-def parse_provider_list(provider: str) -> list[str] | None:
-    """Parse a provider list string like '[s3,dropbox]' into a list."""
-    if provider.startswith("[") and provider.endswith("]"):
-        try:
-            return [p.strip() for p in provider[1:-1].split(",")]
-        except Exception:
-            return None
-    return None
-
-
-def parse_bool(flag: str, value: object) -> bool:
-    """Read a boolean flag. Fire passes ``--flag=false`` as a string, which is truthy."""
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str) and value.lower() in ("true", "false"):
-        return value.lower() == "true"
-    msg = f"--{flag} must be true or false, got {value!r}"
-    raise SystemExit(msg)
 
 
 class UploadProviderCommands:
@@ -181,7 +155,6 @@ class UploadProviderCommands:
         console.print("\n")
         console.print(table)
 
-    @SetParseFns(online=partial(parse_bool, "online"))
     def status(self, provider_id: str | None = None, *, online: bool = False) -> None:
         """
         Show provider setup status.
@@ -190,7 +163,6 @@ class UploadProviderCommands:
             provider_id: Optional provider ID to show status info for.
             online: If True, run online tests to verify provider functionality.
         """
-        online = parse_bool("online", online)
         console = Console(stderr=True)
 
         if provider_id:
@@ -198,11 +170,9 @@ class UploadProviderCommands:
         else:
             self._display_all_providers_status_table(console=console, online=online)
 
-    @SetParseFns(online=partial(parse_bool, "online"))
     def list(self, *, online: bool = False) -> None:
         """List all available (ready) provider IDs, one per line. If --online is provided, run online tests.
         In online mode, reconfigure logger so that info messages are printed to stderr."""
-        online = parse_bool("online", online)
         if online:
             logger.remove()
             logger.add(sys.stderr, level="INFO", format="{message}")
@@ -239,11 +209,6 @@ class TwatFS:
         except metadata.PackageNotFoundError:
             print("twat-fs (version unknown)")
 
-    @SetParseFns(
-        remote_path=str,
-        file_path=str,
-        **{flag: partial(parse_bool, flag) for flag in ("unique", "force", "fragile", "verbose", "no_check")},
-    )
     def upload(
         self,
         file_path: str | Path,
@@ -272,20 +237,10 @@ class TwatFS:
         Returns:
             URL of the uploaded file
         """
-        unique = parse_bool("unique", unique)
-        force = parse_bool("force", force)
-        fragile = parse_bool("fragile", fragile)
-        verbose = parse_bool("verbose", verbose)
-        no_check = parse_bool("no_check", no_check)
         if verbose:
             _enable_verbose_logging()
 
         try:
-            if isinstance(provider, str):
-                providers = parse_provider_list(provider)
-                if providers is not None:
-                    provider = providers
-
             path = Path(file_path)
             if not path.exists():
                 logger.error(f"File not found: {file_path}")
@@ -320,39 +275,34 @@ class TwatFS:
             sys.exit(1)
 
 
-def main() -> None:
-    """Entry point for the CLI."""
-    if __name__ == "__main__":
-        fire.Fire(TwatFS)
-    else:
-        fire.Fire(TwatFS())
-
-
-def main_2url() -> None:
-    """Entry point equivalent to `twat-fs upload` with the same API."""
-    fire.Fire(TwatFS().upload, name="file2url")
-
-
-upload_file = TwatFS().upload
-setup_provider = TwatFS().upload_provider.status
+_cli = TwatFS()
+upload_file = _cli.upload
+setup_provider = _cli.upload_provider.status
 
 
 def setup_providers() -> None:
-    return TwatFS().upload_provider.status(None)
+    setup_provider()
 
 
-# Dashed-entry helpers: each leaf/group gets its own console_scripts entry
-# so that shell completion (twat-fs-<TAB>) surfaces individual commands.
+def main() -> None:
+    """Entry point for the CLI and the twat plugin."""
+    run_cli({"upload": upload_file, "upload_provider": _cli.upload_provider, "version": _cli.version}, name="twat-fs")
+
+
+def main_2url() -> None:
+    run_cli(upload_file, name="file2url")
+
+
 def cmd_version() -> None:
-    fire.Fire(TwatFS().version, name="twat-fs-version")
+    run_cli(_cli.version, name="twat-fs-version")
 
 
 def cmd_upload() -> None:
-    fire.Fire(TwatFS().upload, name="twat-fs-upload")
+    run_cli(upload_file, name="twat-fs-upload")
 
 
 def cmd_upload_provider() -> None:
-    fire.Fire(TwatFS().upload_provider, name="twat-fs-upload-provider")
+    run_cli(_cli.upload_provider, name="twat-fs-upload-provider")
 
 
 if __name__ == "__main__":

@@ -25,10 +25,12 @@ Without `twat-cache`, everything works; nothing is memoised.
 
 ## Command line
 
-`twat-fs`, `python -m twat_fs` and, with the `twat` host installed, `twat fs` run the same commands.
+`twat-fs`, `python -m twat_fs` and `twat fs` run the same commands. The package installs the `twat` 3 host as a dependency.
 
 ```bash
 twat-fs upload file.jpg                                 # try the default providers in order
+file2url file.jpg                                       # short form of the same command
+twat-fs-upload 2024_01 --provider s3 --force=false      # keep the filename and refuse replacement
 twat-fs upload file.jpg --provider s3 --fragile         # one provider, no fallback
 twat-fs upload file.jpg --provider "[s3,dropbox,x0at]"  # your own fallback order
 twat-fs upload file.jpg --provider s3 --unique          # add a random suffix
@@ -41,7 +43,9 @@ twat-fs upload_provider status s3 --online  # also run a real upload test
 twat-fs version
 ```
 
-`upload` prints the full URL on stdout, including any access signature. Treat it as sensitive. Diagnostics go to stderr with credential values, URL userinfo, Authorization headers and signature parameters redacted.
+Use full option names such as `--provider`. One-letter shortcuts such as `-p`, unknown options and repeated options stop the command before upload. `-h` and `--help` show help even after a filename. Boolean values accept `true` and `false` in any letter case.
+
+`upload` prints only the full URL on stdout, including any access signature. Treat it as sensitive. Diagnostics go to stderr with credential values, URL userinfo, Authorization headers and signature parameters redacted.
 
 The uploader checks the returned URL with HTTP HEAD. By default the CLI also downloads the file and compares SHA-256 hashes. `--no_check` skips the download only. Use it for single-download services where verification would consume the link.
 

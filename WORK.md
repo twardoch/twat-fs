@@ -8,6 +8,19 @@ this_file: WORK.md
 
 - Adopted the `twat-cache` 3.0 API, Python 3.12 floor and repo sweep.
 
+### Shared host helpers
+
+From the plugin checkout, run the offline suite against the host source with
+
+```sh
+PYTHONPATH="$PWD/../../../src:$PWD/src" UV_OFFLINE=1 uvx hatch test
+PYTHONPATH="$PWD/../../../src:$PWD/src" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -p pytest_asyncio.plugin
+```
+
+- Before migration, `--unsupported` reached the mocked uploader once through each of `twat-fs upload`, `twat-fs-upload` and `file2url`. All three now exit 2 with zero calls. A dangling registry symlink also failed the new preflight test before migration.
+- Python 3.13 with provider extras passed 254 tests. The core-only Python 3.14 Hatch interpreter passed 192 and skipped 46 optional checks. Both deselected 24 online tests. No live uploads ran.
+- The sandbox denied the uv cache and tool locks before `uvx hatch test` and both `uvx ruff` commands could start. Installed Ruff 0.17.5 passed `check src tests` and `format --check src tests` across 46 files.
+
 ### Task 2 review follow-up on v3, base `6975af9`
 
 The following results cover the uncommitted review fixes. They supersede the earlier 24 failures, 11 errors, coroutine warning and previous pass counts. No test marked `online` ran. No live uploads or network verification took place.

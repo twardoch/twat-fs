@@ -1,9 +1,4 @@
-#!/usr/bin/env -S uv run
-# /// script
-# dependencies = [
-#   "fire",
-# ]
-# ///
+#!/usr/bin/env python3
 # this_file: src/twat_fs/__main__.py
 
 """

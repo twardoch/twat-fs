@@ -1,44 +1,14 @@
-#!/usr/bin/env -S uv run
-# /// script
-# dependencies = [
-#   "aiohttp",
-#   "fire"
-# ]
-# ///
+#!/usr/bin/env python3
+# this_file: examples/upload_example.py
 
-import asyncio
-import fire
-from pathlib import Path
-from src.uploaders import get_uploader
+from twat.common.cli import run_cli
+from twat_fs import PROVIDERS_PREFERENCE, upload_file
 
 
-async def upload_file(file_path: str, service: str = "bash") -> str:
-    """Upload a file using the specified service
-
-    Args:
-        file_path: Path to file to upload
-        service: Upload service to use ('bash', 'www0x0', 'uguu')
-
-    Returns:
-        URL of uploaded file
-
-    Raises:
-        ValueError if service is not recognized
-    """
-    uploader = get_uploader(service)
-    result = await uploader.upload_file(Path(file_path))
-
-    if result.success:
-        return result.url
-    else:
-        msg = f"Upload failed: {result.error}"
-        raise Exception(msg)
-
-
-def main(file_path: str, service: str = "bash"):
-    """CLI entry point"""
-    return asyncio.run(upload_file(file_path, service))
+def main(file_path: str, service: str = PROVIDERS_PREFERENCE[0]) -> str:
+    """Upload a file to one provider and print its URL."""
+    return upload_file(file_path, provider=service)
 
 
 if __name__ == "__main__":
-    fire.Fire(main)
+    run_cli(main, name="upload_example.py")

@@ -16,12 +16,11 @@ classifiers = [
 ]
 dependencies = [
   'aiohttp>=3.11.13',
-  'fire>=0.6.0',
   'loguru>=0.7.3',
   'requests>=2.32.3',
   'rich>=13.0.0',
   'tenacity>=9.0.0',
-  'twat>=2.7.0',
+  'twat>=3.0.0',
 ]
 
 [[project.authors]]
@@ -178,7 +177,6 @@ ignore_missing_imports = true      # Added from mypy.ini
 # Per-module overrides (from mypy.ini)
 overrides = [
   { module = "dropbox.*", ignore_missing_imports = true },
-  { module = "fire.*", ignore_missing_imports = true },
   { module = "boto3.*", ignore_missing_imports = true },
   { module = "responses.*", ignore_missing_imports = true },
   { module = "twat_fs.upload_providers.*", disallow_untyped_defs = false },

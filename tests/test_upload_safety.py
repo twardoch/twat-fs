@@ -1,16 +1,15 @@
 # this_file: tests/test_upload_safety.py
-"""Offline upload and verification boundaries, including real Fire argument parsing."""
+"""Offline upload and verification boundaries, including CLI argument parsing."""
 
 import socket
 import traceback
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import fire
 import pytest
 from loguru import logger
 
-from twat_fs.cli import TwatFS
+from tests import run_fs
 from twat_fs.upload import UploadOptions, upload_file
 from twat_fs.upload_providers import NonRetryableError, RetryableError, UploadResult
 from twat_fs.upload_providers.filebin import FilebinProvider
@@ -101,17 +100,14 @@ def test_cli_passes_destination_once_and_prints_signed_url(
     source: Path, capsys: pytest.CaptureFixture[str], no_check: str
 ) -> None:
     with patch("twat_fs.cli._upload_file", return_value=URL) as submit, patch("twat_fs.cli._verify_download"):
-        fire.Fire(
-            TwatFS(),
-            command=[
-                "upload",
-                str(source),
-                "--provider=[s3,dropbox]",
-                "--remote_path=folder/",
-                "--force=true",
-                "--unique=true",
-                f"--no_check={no_check}",
-            ],
+        run_fs(
+            "upload",
+            str(source),
+            "--provider=[s3,dropbox]",
+            "--remote_path=folder/",
+            "--force=true",
+            "--unique=true",
+            f"--no_check={no_check}",
         )
     submit.assert_called_once_with(
         str(source), provider=["s3", "dropbox"], options=UploadOptions(remote_path="folder/", force=True, unique=True)
@@ -126,7 +122,7 @@ def test_cli_failed_verification_reports_url_and_stops(source: Path, capsys: pyt
         patch("twat_fs.cli.logger") as log,
         pytest.raises(SystemExit) as raised,
     ):
-        fire.Fire(TwatFS(), command=["upload", str(source), "--provider=[s3,catbox]"])
+        run_fs("upload", str(source), "--provider=[s3,catbox]")
     assert raised.value.code == 1
     submit.assert_called_once()
     assert capsys.readouterr().out.strip() == URL
@@ -180,11 +176,9 @@ def test_header_tuples_and_invalid_provider_are_redacted() -> None:
 
 
 @pytest.mark.parametrize("key", ["0", "False", "None", "foo,bar"])
-def test_fire_preserves_literal_key_when_overwriting(source: Path, key: str) -> None:
+def test_cli_preserves_literal_key_when_overwriting(source: Path, key: str) -> None:
     with patch("twat_fs.cli._upload_file", return_value=URL) as submit:
-        fire.Fire(
-            TwatFS(), command=["upload", str(source), "--provider=s3", f"--remote_path={key}", "--force", "--no_check"]
-        )
+        run_fs("upload", str(source), "--provider=s3", f"--remote_path={key}", "--force", "--no_check")
     assert submit.call_args.kwargs["options"].remote_path == key
 
 

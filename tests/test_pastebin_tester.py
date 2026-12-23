@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 
-@pytest.mark.parametrize("alias", ["same", "hardlink", "symlink", "existing", "false"])
+@pytest.mark.parametrize("alias", ["same", "hardlink", "symlink", "existing", "false", "dangling"])
 def test_unsafe_registry_path_stops_before_upload(
     tmp_path: Path, alias: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -21,12 +21,14 @@ def test_unsafe_registry_path_stops_before_upload(
         output.hardlink_to(source)
     elif alias == "symlink":
         output.symlink_to(source)
+    elif alias == "dangling":
+        output.symlink_to(tmp_path / "missing")
     else:
         output.write_text("original")
     args = ["tester", "--file", str(source), "--toml", str(output)]
     if alias == "false":
         args.append("--overwrite=FaLsE")
-    elif alias != "existing":
+    elif alias not in ("existing", "dangling"):
         args.append("--overwrite")
     with patch.dict(sys.modules, httpx=MagicMock(), tomli_w=MagicMock(), toml=MagicMock()):
         from tests.tools import pastebin_tester as tester
@@ -39,11 +41,15 @@ def test_unsafe_registry_path_stops_before_upload(
         ):
             tester.main()
         assert exit_info.value.code == 2
-        expected = "same file" if alias not in ("existing", "false") else "--overwrite"
+        expected = "--overwrite" if alias in ("existing", "false", "dangling") else "Output is also an input"
         assert expected in capsys.readouterr().err
         tester.httpx.Client.assert_not_called()
         update.assert_not_called()
-    assert source.read_text() == output.read_text() == "original"
+    assert source.read_text() == "original"
+    if alias == "dangling":
+        assert output.is_symlink() and not output.exists()
+    else:
+        assert output.read_text() == "original"
 
 
 def test_explicit_overwrite_updates_only_registry(tmp_path: Path) -> None:

@@ -16,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python 3.12 or newer is required.
 - Caching uses the `twat-cache` 3.0 `ucache` decorator. `twat-cache` is optional (`twat-fs[cache]`, also in `all`); without it, nothing is memoised.
 - `import twat_fs` no longer changes the `twat-cache` cache directory. Dropbox credentials are cached in memory only, for five minutes.
-- Core dependencies are now `aiohttp`, `fire`, `loguru`, `requests`, `rich`, `tenacity` and `twat`; `python-dotenv` belongs to the `dropbox` extra.
+- All commands use the `twat>=3.0.0` launcher. Fire is now a dependency of the host. Unknown or repeated options and one-letter shortcuts such as `-p` exit with status 2 before upload. Use `--provider` instead. Help (`-h` or `--help`) never runs the command.
+- Numeric-looking filenames and destination keys stay literal. `file2url FILE` and `twat-fs-upload FILE` still print only the URL on stdout.
+- `python-dotenv` belongs to the `dropbox` extra.
 - The default test run is offline: live upload tests are marked `online`, remote connections are blocked and credentials are hidden.
 
 ### Fixed
@@ -25,8 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - S3 uses a single conditional PUT and Dropbox uses add mode for both upload sizes. Only explicit force allows replacement. Both providers honour exact destinations, directory prefixes and unique names. Other providers reject those options.
 - Provider diagnostics redact secrets and signed links. The CLI keeps the complete requested URL on stdout.
 - Dropbox no longer loads dotenv at import. Offline tests isolate child interpreters and create fixtures in pytest temporary directories.
-- The registry tester rejects input aliases and requires explicit overwrite permission.
-- Fire parses boolean flags case-insensitively and rejects invalid values before running a command.
+- The registry tester uses the host's output checks and atomic publication. It rejects input aliases even with `--overwrite` and protects dangling symlinks by default.
 - S3 uses explicit static keys before web identity. With a role ARN and no web identity token file, it uses STS AssumeRole.
 - Provider tests isolate SDK and URL checks offline. Source checkout tests work without installed package metadata, and the mocked event loop test closes its coroutine.
 

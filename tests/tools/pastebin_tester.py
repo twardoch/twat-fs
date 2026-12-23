@@ -9,8 +9,6 @@ Usage:
 """
 
 import hashlib
-import os
-from tempfile import NamedTemporaryFile
 import re
 import sys
 import time
@@ -21,6 +19,8 @@ from pathlib import Path
 import httpx
 import toml
 import tomli_w
+from twat.common.cli import run_cli
+from twat.common.files import atomic_output, check_output
 
 # ---------------------------------------------------------------------------
 # Config
@@ -523,7 +523,7 @@ def print_report(results: list[TestResult], filepath: Path, expected_md5: str) -
 # ---------------------------------------------------------------------------
 
 
-def update_toml(toml_path: Path, results: list[TestResult], expected_md5: str) -> None:
+def update_toml(toml_path: Path, output: Path, results: list[TestResult], expected_md5: str) -> None:
     with open(toml_path) as f:
         data = toml.load(f)
 
@@ -566,54 +566,25 @@ def update_toml(toml_path: Path, results: list[TestResult], expected_md5: str) -
                 svc["status"] = "partial"
 
     # Write back — use tomli_w for clean output
-    with NamedTemporaryFile(dir=toml_path.parent, delete_on_close=False) as f:
+    with output.open("wb") as f:
         tomli_w.dump(data, f)
-        f.close()
-        os.replace(f.name, toml_path)
-
-    print(f"  Updated {toml_path} with test results.\n")
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
-
-
-def main() -> None:
-    import argparse
-
-    parser = argparse.ArgumentParser(description="Test anonymous file-upload services")
-    parser.add_argument("--file", default="test.zip", help="File to upload (default: test.zip)")
-    parser.add_argument("--toml", default="fileshare.toml", help="TOML file to update (default: fileshare.toml)")
-    parser.add_argument(
-        "--overwrite",
-        nargs="?",
-        const="true",
-        default="false",
-        type=str.lower,
-        choices=("true", "false"),
-        help="Allow replacing the service registry with updated results",
-    )
-    args = parser.parse_args()
-
-    # Resolve paths relative to script directory
+def run(*, file: Path = Path("test.zip"), toml: Path = Path("fileshare.toml"), overwrite: bool = False) -> None:
+    """Test anonymous file-upload services. Use --overwrite to update an existing registry."""
     script_dir = Path(__file__).parent
-    filepath = Path(args.file)
-    if not filepath.is_absolute():
-        filepath = script_dir / filepath
-    toml_path = Path(args.toml)
-    if not toml_path.is_absolute():
-        toml_path = script_dir / toml_path
+    filepath = script_dir / file
+    toml_path = script_dir / toml
 
     if not filepath.exists():
         print(f"ERROR: File not found: {filepath}", file=sys.stderr)
         sys.exit(1)
 
-    if toml_path.exists():
-        if os.path.samefile(filepath, toml_path):
-            parser.error("--file and --toml refer to the same file")
-        if args.overwrite != "true":
-            parser.error("updating an existing registry requires --overwrite")
+    try:
+        check_output(toml_path, [filepath], overwrite=overwrite)
+    except (ValueError, FileExistsError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
 
     expected_md5 = file_md5(filepath)
     print(f"\nFile: {filepath} ({filepath.stat().st_size} bytes)")
@@ -651,12 +622,16 @@ def main() -> None:
 
     print_report(results, filepath, expected_md5)
 
-    if toml_path.exists() and args.overwrite == "true":
-        if os.path.samefile(filepath, toml_path):
-            parser.error("--file and --toml refer to the same file")
-        update_toml(toml_path, results, expected_md5)
+    if overwrite and toml_path.exists():
+        with atomic_output(toml_path, inputs=[filepath], overwrite=overwrite) as output:
+            update_toml(toml_path, output, results, expected_md5)
+        print(f"  Updated {toml_path} with test results.\n")
     else:
         print(f"  TOML file not found at {toml_path}; skipping update.\n")
+
+
+def main() -> None:
+    run_cli(run, name="pastebin_tester.py")
 
 
 if __name__ == "__main__":

@@ -1,25 +1,14 @@
 # this_file: tests/test_cli_booleans.py
-"""Boolean flags through the real Fire parser; Fire passes ``--flag=false`` as a string."""
+"""Boolean flags through the plugin entry point."""
 
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import fire
 import pytest
 
-from twat_fs.cli import TwatFS
+from tests import run_fs
 
 URL = "https://files.invalid/x"
-
-
-@pytest.fixture(autouse=True)
-def no_pager(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fire pages help text; never let a test wait for a keypress."""
-    monkeypatch.setenv("PAGER", "cat")
-
-
-def run(*command: str) -> None:
-    fire.Fire(TwatFS(), command=list(command))
 
 
 @pytest.fixture
@@ -35,7 +24,7 @@ def test_upload_when_boolean_flag_given_as_text_then_bool_reaches_uploader(
     source: Path, flag: str, text: str, expected: bool
 ) -> None:
     with patch("twat_fs.cli._upload_file", return_value=URL) as upload, patch("twat_fs.cli._verify_download"):
-        run("upload", str(source), "--provider=x0at", f"--{flag}={text}", "--no_check=true")
+        run_fs("upload", str(source), "--provider=x0at", f"--{flag}={text}", "--no_check=true")
 
     assert getattr(upload.call_args.kwargs["options"], flag) is expected
 
@@ -45,7 +34,7 @@ def test_upload_when_no_check_given_as_text_then_verification_follows_it(
     source: Path, text: str, verified: bool
 ) -> None:
     with patch("twat_fs.cli._upload_file", return_value=URL) as upload, patch("twat_fs.cli._verify_download") as verify:
-        run("upload", str(source), "--provider=x0at", f"--no_check={text}")
+        run_fs("upload", str(source), "--provider=x0at", f"--no_check={text}")
 
     assert verify.called is verified
     assert upload.call_args.kwargs["options"].fragile is False
@@ -53,7 +42,7 @@ def test_upload_when_no_check_given_as_text_then_verification_follows_it(
 
 def test_upload_when_verbose_false_then_no_progress_output(source: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with patch("twat_fs.cli._upload_file", return_value=URL), patch("twat_fs.cli._verify_download"):
-        run("upload", str(source), "--provider=x0at", "--verbose=false")
+        run_fs("upload", str(source), "--provider=x0at", "--verbose=false")
 
     assert "Uploading" not in capsys.readouterr().err
 
@@ -66,10 +55,11 @@ def test_upload_when_boolean_flag_is_not_true_or_false_then_exits_without_upload
     with (
         patch("twat_fs.cli._upload_file", return_value=URL) as upload,
         patch("twat_fs.cli._verify_download"),
-        pytest.raises(SystemExit, match=f"--{flag} must be true or false"),
+        pytest.raises(SystemExit) as exc,
     ):
-        run("upload", str(source), "--provider=x0at", f"--{flag}={text}")
+        run_fs("upload", str(source), "--provider=x0at", f"--{flag}={text}")
 
+    assert exc.value.code == 2
     upload.assert_not_called()
 
 
@@ -78,7 +68,7 @@ def test_provider_command_when_online_false_then_no_online_test(command: str, ex
     info = MagicMock(success=True, help_info={}, timing=None)
     with patch("twat_fs.cli._setup_provider", return_value=info) as setup:
         try:
-            run("upload_provider", command, *extra, "--online=false")
+            run_fs("upload_provider", command, *extra, "--online=false")
         except SystemExit as e:
             assert e.code == 0
 
@@ -90,9 +80,10 @@ def test_provider_command_when_online_is_junk_then_exits_without_testing(command
     with (
         patch("twat_fs.cli._setup_provider") as setup,
         patch("twat_fs.cli._setup_providers") as setup_all,
-        pytest.raises(SystemExit, match="--online must be"),
+        pytest.raises(SystemExit) as exc,
     ):
-        run("upload_provider", command, "--online=yes")
+        run_fs("upload_provider", command, "--online=yes")
 
+    assert exc.value.code == 2
     setup.assert_not_called()
     setup_all.assert_not_called()
