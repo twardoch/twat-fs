@@ -6,6 +6,7 @@ Tests each async utility function thoroughly, covering edge cases and error cond
 """
 
 import asyncio
+from contextlib import closing
 from unittest import mock
 import pytest
 
@@ -57,8 +58,8 @@ class TestRunAsync:
             mock_loop.run_until_complete.return_value = "test_result"
 
             with mock.patch("asyncio.new_event_loop", return_value=mock_loop):
-                with mock.patch("asyncio.set_event_loop"):
-                    result = run_async(test_coro())
+                with mock.patch("asyncio.set_event_loop"), closing(test_coro()) as coro:
+                    result = run_async(coro)
 
                     assert result == "test_result"
                     mock_loop.run_until_complete.assert_called_once()

@@ -75,6 +75,7 @@ class S3Provider(BaseProvider):
         "AWS_ENDPOINT_URL",
         "AWS_S3_PATH_STYLE",
         "AWS_ROLE_ARN",
+        "AWS_WEB_IDENTITY_TOKEN_FILE",
         "AWS_ACCESS_KEY_ID",
         "AWS_SECRET_ACCESS_KEY",
         "AWS_SESSION_TOKEN",
@@ -104,11 +105,6 @@ class S3Provider(BaseProvider):
         client_kwargs = {}
         if self.credentials.get("AWS_DEFAULT_REGION"):
             client_kwargs["region_name"] = self.credentials["AWS_DEFAULT_REGION"]
-        if self.credentials.get("AWS_ENDPOINT_URL"):
-            client_kwargs["endpoint_url"] = self.credentials["AWS_ENDPOINT_URL"]
-        if self.credentials.get("AWS_S3_PATH_STYLE", "").lower() == "true":
-            client_kwargs["config"] = Config(s3={"addressing_style": "path"})
-
         # Add credentials if provided
         if self.credentials.get("AWS_ACCESS_KEY_ID"):
             client_kwargs["aws_access_key_id"] = self.credentials["AWS_ACCESS_KEY_ID"]
@@ -118,6 +114,20 @@ class S3Provider(BaseProvider):
             client_kwargs["aws_session_token"] = self.credentials["AWS_SESSION_TOKEN"]
 
         try:
+            # With a web identity token boto3 already assumes the role.
+            role = self.credentials.get("AWS_ROLE_ARN")
+            if role and not self.credentials.get("AWS_WEB_IDENTITY_TOKEN_FILE"):
+                sts = boto3.client("sts", **client_kwargs)
+                temporary = sts.assume_role(RoleArn=role, RoleSessionName="twat-fs")["Credentials"]
+                client_kwargs.update(
+                    aws_access_key_id=temporary["AccessKeyId"],
+                    aws_secret_access_key=temporary["SecretAccessKey"],
+                    aws_session_token=temporary["SessionToken"],
+                )
+            if self.credentials.get("AWS_ENDPOINT_URL"):
+                client_kwargs["endpoint_url"] = self.credentials["AWS_ENDPOINT_URL"]
+            if self.credentials.get("AWS_S3_PATH_STYLE", "").lower() == "true":
+                client_kwargs["config"] = Config(s3={"addressing_style": "path"})
             return boto3.client("s3", **client_kwargs)
         except Exception as e:
             msg = f"Failed to create S3 client: {e}"

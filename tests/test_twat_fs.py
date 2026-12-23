@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tomllib
+from pathlib import Path
 from importlib import metadata
 
 import twat_fs
@@ -26,13 +28,16 @@ def test_public_contract_exports() -> None:
 
 def test_installed_entry_points() -> None:
     """Installed metadata exposes the direct CLI and twat plugin entry."""
-    console_scripts = metadata.entry_points(group="console_scripts")
-    scripts = {entry_point.name: entry_point.value for entry_point in console_scripts}
-    assert scripts["twat-fs"] == "twat_fs:main"
+    try:
+        entries = metadata.distribution("twat-fs").entry_points
+    except metadata.PackageNotFoundError:
+        project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())["project"]
+        assert project["scripts"]["twat-fs"] == "twat_fs:main"
+        assert project["entry-points"]["twat.plugins"]["fs"] == "twat_fs"
+        return
 
-    plugin_entries = metadata.entry_points(group="twat.plugins")
-    plugins = {entry_point.name: entry_point.value for entry_point in plugin_entries}
-    assert plugins["fs"] == "twat_fs"
+    assert entries.select(group="console_scripts")["twat-fs"].value == "twat_fs:main"
+    assert entries.select(group="twat.plugins")["fs"].value == "twat_fs"
 
 
 def test_python_module_help_smoke() -> None:

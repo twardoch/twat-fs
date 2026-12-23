@@ -13,7 +13,12 @@ HAS_TWAT_CACHE = importlib.util.find_spec("twat_cache") is not None
 
 def run_python(code: str, **env: str) -> None:
     """Run code in a fresh interpreter so that import-time behaviour is visible."""
-    subprocess.run([sys.executable, "-c", code], check=True, env={"PATH": "", **env}, timeout=60)
+    subprocess.run(
+        [sys.executable, "-c", code],
+        check=True,
+        env={"PATH": "", "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"), **env},
+        timeout=60,
+    )
 
 
 def test_ucache_when_twat_cache_absent_then_bare_and_called_forms_are_noops() -> None:

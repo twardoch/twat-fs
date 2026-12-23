@@ -13,11 +13,13 @@ from __future__ import annotations
 import hashlib
 import os
 import sys
+from functools import partial
 from importlib import metadata
 from pathlib import Path
 
 import fire
 import requests
+from fire.decorators import SetParseFns
 from loguru import logger
 from rich.console import Console
 from rich.markup import escape
@@ -78,6 +80,16 @@ def parse_provider_list(provider: str) -> list[str] | None:
         except Exception:
             return None
     return None
+
+
+def parse_bool(flag: str, value: object) -> bool:
+    """Read a boolean flag. Fire passes ``--flag=false`` as a string, which is truthy."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.lower() in ("true", "false"):
+        return value.lower() == "true"
+    msg = f"--{flag} must be true or false, got {value!r}"
+    raise SystemExit(msg)
 
 
 class UploadProviderCommands:
@@ -168,6 +180,7 @@ class UploadProviderCommands:
         console.print("\n")
         console.print(table)
 
+    @SetParseFns(online=partial(parse_bool, "online"))
     def status(self, provider_id: str | None = None, *, online: bool = False) -> None:
         """
         Show provider setup status.
@@ -176,6 +189,7 @@ class UploadProviderCommands:
             provider_id: Optional provider ID to show status info for.
             online: If True, run online tests to verify provider functionality.
         """
+        online = parse_bool("online", online)
         console = Console(stderr=True)
 
         if provider_id:
@@ -183,9 +197,11 @@ class UploadProviderCommands:
         else:
             self._display_all_providers_status_table(console=console, online=online)
 
+    @SetParseFns(online=partial(parse_bool, "online"))
     def list(self, *, online: bool = False) -> None:
         """List all available (ready) provider IDs, one per line. If --online is provided, run online tests.
         In online mode, reconfigure logger so that info messages are printed to stderr."""
+        online = parse_bool("online", online)
         if online:
             logger.remove()
             logger.add(sys.stderr, level="INFO", format="{message}")
@@ -222,6 +238,7 @@ class TwatFS:
         except metadata.PackageNotFoundError:
             print("twat-fs (version unknown)")
 
+    @SetParseFns(**{flag: partial(parse_bool, flag) for flag in ("unique", "force", "fragile", "verbose", "no_check")})
     def upload(
         self,
         file_path: str | Path,
@@ -250,6 +267,11 @@ class TwatFS:
         Returns:
             URL of the uploaded file
         """
+        unique = parse_bool("unique", unique)
+        force = parse_bool("force", force)
+        fragile = parse_bool("fragile", fragile)
+        verbose = parse_bool("verbose", verbose)
+        no_check = parse_bool("no_check", no_check)
         if verbose:
             _enable_verbose_logging()
 
@@ -293,7 +315,7 @@ class TwatFS:
                         unique=unique,
                         force=force,
                         upload_path=remote_path,
-                        fragile=True,
+                        fragile=fragile,
                     )
                     url = _upload_file(file_path, provider=[single], options=single_options)
                 except Exception as e:

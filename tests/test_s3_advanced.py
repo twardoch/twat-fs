@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 import pytest
+from twat_fs.upload_providers.core import NonRetryableError
 from typing import Any  # Removed Union, ModuleType not needed if s3 is Any
 
 # Check for S3 and botocore availability
@@ -96,13 +97,13 @@ class TestAwsCredentialProviders:
         monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", TEST_SECRET_KEY)
         monkeypatch.setenv("AWS_S3_BUCKET", TEST_BUCKET)
 
-        # Create S3 provider using the module's get_provider function
-        provider = s3.get_provider()
-
-        # Check that credentials were loaded correctly
-        assert provider is not None
-        assert provider.client is not None
-        # assert provider.bucket == TEST_BUCKET # .bucket is not on ProviderClient protocol
+        with patch("boto3.client") as client:
+            provider = s3.get_provider()
+            assert provider is not None
+            client.assert_called_once_with(
+                "s3", aws_access_key_id=TEST_ACCESS_KEY, aws_secret_access_key=TEST_SECRET_KEY
+            )
+            client.return_value.list_buckets.assert_called_once_with()
 
     def test_shared_credentials_file(self, tmp_path, monkeypatch):
         """Test using shared credentials file."""
@@ -115,14 +116,18 @@ class TestAwsCredentialProviders:
 
         creds = s3.get_credentials()
         assert creds is not None
-        assert creds["bucket"] == "test-bucket"
+        assert creds["AWS_S3_BUCKET"] == "test-bucket"
 
-        with patch("boto3.client") as mock_client:
-            mock_s3 = mock_client.return_value
-            mock_s3.list_buckets.return_value = {"Buckets": []}
-            # s3.get_provider() should use the env vars set for credentials
-            provider = s3.get_provider()
-            assert provider is not None
+        # Use the SDK's real credential chain, stopping before any AWS request.
+        monkeypatch.setenv("AWS_CONFIG_FILE", os.devnull)
+        monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+        monkeypatch.setattr(s3.boto3, "DEFAULT_SESSION", None)
+        with patch("botocore.client.BaseClient._make_api_call") as request:
+            assert s3.get_provider() is not None
+            request.assert_called_once_with("ListBuckets", {})
+            credentials = s3.boto3.DEFAULT_SESSION.get_credentials()
+            assert credentials.method == "shared-credentials-file"
+            assert credentials.access_key == TEST_ACCESS_KEY
 
     def test_assume_role(self, monkeypatch):
         """Test using assumed role credentials."""
@@ -132,25 +137,50 @@ class TestAwsCredentialProviders:
 
         creds = s3.get_credentials()
         assert creds is not None
-        assert creds["role_arn"] == "arn:aws:iam::123456789012:role/test-role"
-        assert creds["bucket"] == "test-bucket"
+        assert creds["AWS_ROLE_ARN"] == "arn:aws:iam::123456789012:role/test-role"
+        assert creds["AWS_S3_BUCKET"] == "test-bucket"
 
+        source_token = "session"  # noqa: S105
+        creds.update(AWS_ACCESS_KEY_ID="source", AWS_SECRET_ACCESS_KEY=TEST_SECRET_KEY, AWS_SESSION_TOKEN=source_token)
         with patch("boto3.client") as mock_client:
             mock_sts = MagicMock()
             mock_client.side_effect = [
                 mock_sts,  # First call creates STS client
                 MagicMock(),  # Second call creates S3 client
             ]
+            token = "test_token"  # noqa: S105
             mock_sts.assume_role.return_value = {
                 "Credentials": {
                     "AccessKeyId": "test_key",
                     "SecretAccessKey": "test_secret",
-                    "SessionToken": "test_token",
+                    "SessionToken": token,
                 }
             }
-            # s3.get_provider() should use the env vars set for credentials
-            provider = s3.get_provider()
-            assert provider is not None
+            provider = s3.S3Provider(creds)
+            assert provider.client is not None
+            mock_client.assert_any_call(
+                "sts",
+                region_name="us-east-1",
+                aws_access_key_id="source",
+                aws_secret_access_key=TEST_SECRET_KEY,
+                aws_session_token=source_token,
+            )
+            mock_sts.assume_role.assert_called_once_with(RoleArn=creds["AWS_ROLE_ARN"], RoleSessionName="twat-fs")
+            mock_client.assert_called_with(
+                "s3",
+                region_name="us-east-1",
+                aws_access_key_id="test_key",
+                aws_secret_access_key=TEST_SECRET_KEY,
+                aws_session_token=token,
+            )
+
+    def test_role_with_web_identity_uses_sdk_credentials(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("AWS_S3_BUCKET", TEST_BUCKET)
+        monkeypatch.setenv("AWS_ROLE_ARN", "arn:aws:iam::123456789012:role/test-role")
+        monkeypatch.setenv("AWS_WEB_IDENTITY_TOKEN_FILE", "identity.jwt")
+        with patch("boto3.client") as client:
+            assert s3.get_provider() is not None
+            client.assert_called_once_with("s3")
 
 
 @pytest.mark.skipif(not HAS_S3 or not HAS_BOTOCORE, reason="S3 dependencies not installed")
@@ -164,7 +194,7 @@ class TestS3Configurations:
 
         creds = s3.get_credentials()
         assert creds is not None
-        assert creds["endpoint_url"] == "https://custom-s3.example.com"
+        assert creds["AWS_ENDPOINT_URL"] == "https://custom-s3.example.com"
 
         with patch("boto3.client") as mock_client:
             mock_s3 = mock_client.return_value
@@ -184,7 +214,7 @@ class TestS3Configurations:
 
         creds = s3.get_credentials()
         assert creds is not None
-        assert creds["path_style"] is True
+        assert creds["AWS_S3_PATH_STYLE"] == "true"
 
         with patch("boto3.client") as mock_client:
             mock_s3 = mock_client.return_value
@@ -249,7 +279,7 @@ class TestS3MultipartUploads:
             result = s3.upload_file(large_file)  # Returns UploadResult
 
             # Verify the URL format
-            assert result.url.startswith("https://s3.amazonaws.com/test-bucket/")
+            assert result.url.startswith("https://s3.us-east-1.amazonaws.com/test-bucket/")
             assert result.url.endswith(large_file.name)
 
             # Verify the upload was called correctly
@@ -276,7 +306,7 @@ class TestS3MultipartUploads:
 
         # Mock both boto3 module and client
         with patch("twat_fs.upload_providers.s3.boto3.client", return_value=mock_s3):
-            with pytest.raises(ValueError, match="S3 upload failed"):
+            with pytest.raises(NonRetryableError, match=r"Upload failed: .*InternalError"):
                 s3.upload_file(large_file)
 
             # Verify the upload was attempted

@@ -57,7 +57,7 @@ from twat_fs.upload_providers import (
     ProviderFactory,
     ProviderHelp,  # Added import
 )
-from twat_fs.upload_providers.core import with_retry, RetryStrategy
+from twat_fs.upload_providers.core import with_retry
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -541,12 +541,20 @@ def _try_upload_with_provider(
         )
         upload_duration = time.time() - upload_start
 
-        # Track validation time
+        # Convert string result to UploadResult if needed
+        result = (
+            UploadResult(url=upload_result, metadata={"provider": provider_name})
+            if isinstance(upload_result, str)
+            else upload_result
+        )
+
+        if not result.url or result.metadata.get("success") is False:
+            return result
+
         validation_start = time.time()
-        url = upload_result.url if isinstance(upload_result, UploadResult) else upload_result
         try:
             response = requests.head(
-                url,
+                result.url,
                 timeout=30,
                 allow_redirects=True,
                 headers={"User-Agent": "twat-fs/1.0"},
@@ -571,13 +579,6 @@ def _try_upload_with_provider(
             "provider": provider_name,
         }
 
-        # Convert string result to UploadResult if needed
-        result = (
-            UploadResult(url=upload_result, metadata={"provider": provider_name})
-            if isinstance(upload_result, str)
-            else upload_result
-        )
-
         # Add timing information
         result.metadata["timing"] = timing
 
@@ -591,7 +592,7 @@ def _try_upload_with_provider(
         )
 
         return result
-    except PermissionError:
+    except (PermissionError, RetryableError, NonRetryableError):
         raise
     except Exception as e:
         end_time = time.time()
@@ -616,74 +617,6 @@ def _try_upload_with_provider(
         )
 
 
-def _try_next_provider(  # Greatly simplified argument list
-    remaining_providers: Sequence[str],
-    file_path: str | Path,
-    options: UploadOptions,
-    tried_providers: set[str] | None = None,
-) -> str:
-    """
-    Try to upload a file using the next available provider.
-
-    Args:
-        remaining_providers: List of providers to try
-        file_path: Path to the file to upload
-        remote_path: Optional remote path
-        unique: If True, ensures unique filename
-        force: If True, overwrites existing file
-        upload_path: Custom upload path
-        fragile: If True, don't try other providers on failure
-        tried_providers: Set of providers that have been tried
-
-    Returns:
-        str: URL of the uploaded file
-
-    Raises:
-        ValueError: If no providers are available or all uploads fail
-    """
-    if not remaining_providers:
-        msg = "No providers available"
-        raise ValueError(msg)
-
-    # Keep track of tried providers to avoid loops
-    tried = tried_providers or set()
-
-    # Try each provider in sequence
-    for provider in remaining_providers:
-        if provider in tried:
-            continue
-
-        tried.add(provider)
-        try:
-            result = _try_upload_with_provider(
-                provider,
-                file_path,
-                options,
-            )
-            if not result.url or result.metadata.get("success") is False:
-                err = result.metadata.get("error", "empty URL returned")
-                if options.fragile:
-                    msg = f"Provider {provider} failed: {err}"
-                    raise ValueError(msg)
-                logger.warning(f"Provider {provider} failed: {err}")
-                continue
-            return result.url
-
-        except ValueError as e:
-            if options.fragile:
-                raise
-            logger.warning(f"Provider {provider} failed: {e}")
-            continue
-
-    msg = f"All providers failed: {', '.join(tried)}"
-    raise ValueError(msg)
-
-
-@with_retry(
-    max_attempts=2,  # One retry before falling back to next provider
-    strategy=RetryStrategy.EXPONENTIAL,
-    exceptions=(RetryableError,),  # Only retry on RetryableError
-)
 def upload_file(
     file_path: str | Path,
     provider: str | Sequence[str] | None = None,
@@ -695,19 +628,15 @@ def upload_file(
     Args:
         file_path: Path to the file to upload
         provider: Provider name or list of providers to try in order
-        remote_path: Optional remote path to use
-        unique: Whether to ensure unique filenames
-        force: Whether to overwrite existing files
-        upload_path: Base path for uploads
-        fragile: If True, fail immediately without trying fallback providers
+        options: Upload settings. Fragile mode stops after the first failure.
 
     Returns:
         str: URL to the uploaded file
 
     Raises:
-        NonRetryableError: If all providers fail
+        NonRetryableError: If providers are exhausted or fragile mode stops on failure
         FileNotFoundError: If the file doesn't exist
-        ValueError: If no valid providers are available
+        ValueError: If the path is a directory or the provider selection is invalid
     """
     # Validate file exists
     path = Path(file_path)
@@ -722,7 +651,7 @@ def upload_file(
 
     # Determine provider list
     providers = []
-    if provider:
+    if provider is not None:
         providers = [provider] if isinstance(provider, str) else list(provider)
     else:
         providers = PROVIDERS_PREFERENCE
@@ -736,52 +665,23 @@ def upload_file(
             msg = f"Invalid provider: {p}"
             raise ValueError(msg)
 
-    try:
-        # Try first provider with retry
-        result = _try_upload_with_provider(providers[0], file_path, current_options)
-    except PermissionError:
-        raise
-    except (RetryableError, NonRetryableError) as e:
-        if current_options.fragile or len(providers) == 1:
-            msg = f"Provider {providers[0]} failed: {e}"
-            raise NonRetryableError(msg, providers[0]) from e
+    attempt = _try_upload_with_provider
+    if not current_options.fragile:
+        attempt = with_retry(max_attempts=2, exceptions=(RetryableError,))(attempt)
 
-        # Try remaining providers with circular fallback
-        logger.info(f"Provider {providers[0]} failed, trying alternatives")
+    for name in dict.fromkeys(providers):
         try:
-            return _try_next_provider(
-                providers[1:],
-                file_path,
-                current_options,
-                tried_providers={providers[0]},
-            )
-        except ValueError as ve:
-            msg = "No provider available or all providers failed"
-            raise ValueError(msg) from ve
+            result = attempt(name, file_path, current_options)
+            if result.url and result.metadata.get("success") is not False:
+                return result.url
+            cause = None
+            reason = result.metadata.get("error", "empty URL returned")
+        except (RetryableError, NonRetryableError) as exc:
+            cause = exc
+            reason = str(exc)
+        logger.warning(f"Provider {name} failed: {reason}")
+        if current_options.fragile:
+            break
 
-    if result.url:
-        return result.url
-
-    # Soft failure: provider returned empty URL without raising an exception
-    if current_options.fragile or len(providers) == 1:
-        msg = "No provider available or all providers failed"
-        raise ValueError(msg)
-
-    logger.info(f"Provider {providers[0]} returned empty URL, trying alternatives")
-    try:
-        return _try_next_provider(
-            providers[1:],
-            file_path,
-            current_options,
-            tried_providers={providers[0]},
-        )
-    except ValueError as ve:
-        msg = "No provider available or all providers failed"
-        raise ValueError(msg) from ve
-
-
-# Removed _try_upload_with_fallback as it appears to be an orphaned/redundant
-# fallback mechanism after refactoring the main upload_file flow to use UploadOptions
-# and _try_next_provider. If this function is still needed, its usage and
-# argument passing (especially **kwargs in relation to UploadOptions) would
-# need to be re-evaluated.
+    msg = f"No provider available or all providers failed: {name}: {reason}"
+    raise NonRetryableError(msg, name) from cause

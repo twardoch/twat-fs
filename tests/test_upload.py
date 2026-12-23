@@ -92,86 +92,64 @@ def test_file(tmp_path: Path) -> Generator[Path, None, None]:
 
 
 @pytest.fixture
-def mock_fal_provider() -> Generator[MagicMock, None, None]:
-    """Mock FAL provider."""
-    with patch("twat_fs.upload_providers.fal.FalProvider") as mock:
-        yield mock
+def mock_head() -> Generator[MagicMock, None, None]:
+    """Mock the URL validation request after a successful upload."""
+    with patch("twat_fs.upload.requests.head") as head:
+        head.return_value.status_code = 200
+        yield head
 
 
 @pytest.fixture
-def mock_dropbox_provider() -> Generator[MagicMock, None, None]:
-    """Mock Dropbox provider."""
-    try:
-        with patch("twat_fs.upload_providers.dropbox.DropboxProvider") as mock:
-            mock_instance = MagicMock()
-            mock_instance.upload_file.return_value = TEST_URL
-            mock.return_value = mock_instance
-            yield mock
-    except (ImportError, AttributeError):
-        with patch("twat_fs.upload_providers.factory.ProviderFactory.create_provider") as mock_create_provider:
-            mock_provider = MagicMock()
-            mock_provider.upload_file.return_value = TEST_URL
-            mock_create_provider.return_value = mock_provider
-            yield mock_create_provider
+def mock_dropbox_provider(mock_head: MagicMock) -> Generator[MagicMock, None, None]:
+    with patch.object(dropbox, "get_provider") as create:
+        create.return_value.upload_file.return_value = TEST_URL
+        yield create.return_value
 
 
 @pytest.fixture
-def mock_s3_provider() -> Generator[MagicMock, None, None]:
-    """Mock S3 provider."""
-    try:
-        # First try to patch the actual S3Provider
-        with patch("twat_fs.upload_providers.s3.S3Provider") as mock:
-            # Configure the mock to return TEST_URL when upload_file is called
-            mock_instance = MagicMock()
-            mock_instance.upload_file.return_value = TEST_URL
-            mock.return_value = mock_instance
-            yield mock
-    except (ImportError, AttributeError):
-        # If S3 is not available, patch the factory to return a mock provider
-        with patch("twat_fs.upload_providers.factory.ProviderFactory.create_provider") as mock_create_provider:
-            mock_provider = MagicMock()
-            mock_provider.upload_file.return_value = TEST_URL
-            mock_create_provider.return_value = mock_provider
-            yield mock_create_provider
+def mock_s3_provider(mock_head: MagicMock) -> Generator[MagicMock, None, None]:
+    with patch.object(s3, "get_provider") as create:
+        create.return_value.upload_file.return_value = TEST_URL
+        yield create.return_value
+
+
+@pytest.fixture
+def mock_catbox_provider() -> Generator[MagicMock, None, None]:
+    with patch.object(catbox, "get_provider") as create:
+        yield create.return_value
 
 
 class TestProviderSetup:
     """Test provider setup functions."""
 
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
-    def test_setup_working_provider(self, mock_s3_provider: MagicMock) -> None:
+    def test_setup_working_provider(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test setup check for a working provider."""
-        assert mock_s3_provider is not None  # Verify fixture is used
-        result = setup_provider("s3")
+        monkeypatch.setenv("AWS_S3_BUCKET", "test-bucket")
+        with patch("boto3.client"):
+            result = setup_provider("s3")
         assert result.success is True
-        assert "You can upload files to: s3" in result.explanation
+        assert "s3 (S3Provider)" in result.explanation
 
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
     def test_setup_missing_credentials(self) -> None:
-        """Test setup check when credentials are missing."""
-        with patch("twat_fs.upload_providers.s3.get_credentials") as mock_creds:
-            mock_creds.return_value = None
-            result = setup_provider("s3")
-            assert result.success is False
-            assert "not configured" in result.explanation
-            assert "AWS_S3_BUCKET" in result.explanation
-            assert "AWS_ACCESS_KEY_ID" in result.explanation
+        """The offline fixture clears AWS credentials."""
+        result = setup_provider("s3")
+        assert result.success is False
+        assert "needs configuration" in result.explanation
+        assert "AWS_S3_BUCKET" in result.help_info["setup"]
+        assert "AWS_ACCESS_KEY_ID" in result.help_info["setup"]
 
-    @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
     def test_setup_missing_dependencies(self) -> None:
-        """Test setup check when dependencies are missing."""
-        with patch("twat_fs.upload_providers.s3.get_credentials") as mock_creds:
-            with patch("twat_fs.upload_providers.s3.get_provider") as mock_provider:
-                mock_creds.return_value = {
-                    "bucket": "test-bucket",
-                    "aws_access_key_id": "test_key",
-                    "aws_secret_access_key": "test_secret",
-                }
-                mock_provider.return_value = None
-                result = setup_provider("s3")
-                assert result.success is False
-                assert "additional setup is needed" in result.explanation
-                assert "boto3" in result.explanation
+        """An unavailable module should suggest the extra to install."""
+        with (
+            patch("twat_fs.upload.get_provider_module", return_value=None),
+            patch("twat_fs.upload.get_provider_help", return_value=None),
+        ):
+            result = setup_provider("s3")
+        assert result.success is False
+        assert "not available" in result.explanation
+        assert "twat-fs[s3]" in result.help_info["setup"]
 
     def test_setup_invalid_provider(self) -> None:
         """Test setup check for an invalid provider."""
@@ -183,63 +161,31 @@ class TestProviderSetup:
         not HAS_S3 or not HAS_DROPBOX or not HAS_FAL,
         reason="S3, Dropbox, or FAL dependencies not installed",
     )
-    def test_setup_all_providers(
-        self,
-        mock_s3_provider: MagicMock,
-        mock_dropbox_provider: MagicMock,
-        mock_fal_provider: MagicMock,
-    ) -> None:
+    def test_setup_all_providers(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test checking setup status for all providers."""
-        assert all(provider is not None for provider in [mock_s3_provider, mock_dropbox_provider, mock_fal_provider])
-        results = setup_providers()
-        assert len(results) == len(PROVIDERS_PREFERENCE)
-
-        # Check S3 result
-        s3_result = results["s3"]
-        assert s3_result.success is True
-        assert "You can upload files to: s3" in s3_result.explanation
-
-        # Check Dropbox result
-        dropbox_result = results["dropbox"]
-        assert dropbox_result.success is True
-        assert "You can upload files to: dropbox" in dropbox_result.explanation
-
-        # Check FAL result
-        fal_result = results["fal"]
-        assert fal_result.success is True
-        assert "You can upload files to: fal" in fal_result.explanation
+        monkeypatch.setenv("AWS_S3_BUCKET", "test-bucket")
+        monkeypatch.setenv("DROPBOX_ACCESS_TOKEN", "test_token")
+        monkeypatch.setenv("FAL_KEY", "test_key")
+        with patch("boto3.client"), patch("dropbox.Dropbox"), patch("fal_client.SyncClient"):
+            results = setup_providers()
+        assert set(results) == set(PROVIDERS_PREFERENCE)
+        for name in ("s3", "dropbox", "fal"):
+            assert results[name].success is True
+            assert results[name].explanation.startswith(f"{name} (")
 
     @pytest.mark.skipif(
         not HAS_S3 or not HAS_DROPBOX or not HAS_FAL,
         reason="S3, Dropbox, or FAL dependencies not installed",
     )
-    def test_setup_all_providers_with_failures(self) -> None:
-        """Test checking setup status when some providers fail."""
-        # Use a different approach that doesn't rely on patching specific provider modules
-        # Instead, patch the factory module to return mock providers
-        with patch("twat_fs.upload_providers.factory.ProviderFactory.get_provider_module") as mock_get_provider:
-            # Make the factory return different results for different providers
-            def side_effect(provider_name, *args, **kwargs):
-                if provider_name == "s3":
-                    return None  # S3 provider fails
-                elif provider_name == "dropbox":
-                    return None  # Dropbox provider fails
-                elif provider_name == "fal":
-                    return MagicMock()  # FAL provider works
-                else:
-                    return MagicMock()  # Other providers work
-
-            mock_get_provider.side_effect = side_effect
-
-            # Test with all providers
+    def test_setup_all_providers_with_failures(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Missing S3 and Dropbox credentials should not prevent FAL setup."""
+        monkeypatch.setenv("FAL_KEY", "test_key")
+        with patch("fal_client.SyncClient"):
             results = setup_providers()
-
-            # Check that at least one provider has setup instructions
-            assert any(
-                "not configured" in result.explanation or "setup" in result.explanation.lower()
-                for result in results.values()
-                if not result.success
-            )
+        assert results["fal"].success is True
+        for name in ("s3", "dropbox"):
+            assert results[name].success is False
+            assert results[name].help_info["setup"]
 
     def test_setup_provider_success(self) -> None:
         """Test setup_provider with a valid anonymous provider."""
@@ -257,13 +203,8 @@ class TestProviderSetup:
     def test_setup_provider_dropbox(self) -> None:
         """Test setup_provider with Dropbox."""
         result = setup_provider("dropbox")
-        # Test should pass if either:
-        # 1. Provider is properly configured (success is True)
-        # 2. Provider needs setup (success is False and explanation contains setup instructions)
-        assert result.success is True or (
-            result.success is False
-            and ("DROPBOX_ACCESS_TOKEN" in result.explanation or "not available" in result.explanation.lower())
-        )
+        assert result.success is False
+        assert "DROPBOX_ACCESS_TOKEN" in result.help_info["setup"]
 
     def test_setup_all_providers_check(self) -> None:
         """Test checking setup status for all providers."""
@@ -282,9 +223,9 @@ class TestProviderAuth:
         """Test FAL auth when key is present."""
         monkeypatch.setenv("FAL_KEY", "test_key")
         assert fal.get_credentials() is not None
-        with patch("fal_client.status") as mock_status:
-            mock_status.return_value = True
+        with patch("fal_client.SyncClient") as client:
             assert fal.get_provider() is not None
+            client.assert_called_once_with(key="test_key")
 
     @pytest.mark.skipif(not HAS_FAL, reason="FAL dependencies not installed")
     def test_fal_auth_without_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -321,13 +262,11 @@ class TestProviderAuth:
 
         creds = s3.get_credentials()
         assert creds is not None
-        assert creds["bucket"] == "test-bucket"
+        assert creds["AWS_S3_BUCKET"] == "test-bucket"
 
         with patch("boto3.client") as mock_client:
-            mock_s3 = mock_client.return_value
-            mock_s3.head_bucket.return_value = True
-            provider = s3.get_provider()
-            assert provider is not None
+            assert s3.get_provider() is not None
+            mock_client.return_value.list_buckets.assert_called_once_with()
 
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
     def test_s3_auth_without_credentials(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -352,9 +291,9 @@ class TestProviderAuth:
 
         with patch("boto3.client") as mock_client:
             mock_s3 = mock_client.return_value
-            mock_s3.head_bucket.side_effect = ClientError(
+            mock_s3.list_buckets.side_effect = ClientError(
                 {"Error": {"Code": "InvalidAccessKeyId", "Message": "Invalid key"}},
-                "HeadBucket",
+                "ListBuckets",
             )
             provider = s3.get_provider()
             assert provider is None
@@ -363,25 +302,22 @@ class TestProviderAuth:
 class TestUploadFile:
     """Test file upload functionality."""
 
-    def test_upload_with_default_provider(self, test_file: Path, mock_s3_provider: MagicMock) -> None:
+    def test_upload_with_default_provider(self, test_file: Path) -> None:
         """Test upload with default provider."""
-        assert mock_s3_provider is not None
         with patch("twat_fs.upload._try_upload_with_provider") as mock_try_upload:
             mock_try_upload.return_value = UploadResult(url=TEST_URL, metadata={"provider": "catbox"})
             url = upload_file(test_file)
             assert url == TEST_URL
 
-    def test_upload_with_specific_provider(self, test_file: Path, mock_s3_provider: MagicMock) -> None:
+    def test_upload_with_specific_provider(self, test_file: Path) -> None:
         """Test upload with specific provider."""
-        assert mock_s3_provider is not None
         with patch("twat_fs.upload._try_upload_with_provider") as mock_try_upload:
             mock_try_upload.return_value = UploadResult(url=TEST_URL, metadata={"provider": "s3"})
             url = upload_file(test_file, provider="s3")
             assert url == TEST_URL
 
-    def test_upload_with_provider_list(self, test_file: Path, mock_s3_provider: MagicMock) -> None:
+    def test_upload_with_provider_list(self, test_file: Path) -> None:
         """Test upload with provider list."""
-        assert mock_s3_provider is not None
         with patch("twat_fs.upload._try_upload_with_provider") as mock_try_upload:
             mock_try_upload.return_value = UploadResult(url=TEST_URL, metadata={"provider": "s3"})
             url = upload_file(test_file, provider=["s3", "dropbox"])
@@ -391,36 +327,19 @@ class TestUploadFile:
     def test_upload_fallback_on_auth_failure(
         self,
         test_file: Path,
-        mock_s3_provider: MagicMock,
         mock_dropbox_provider: MagicMock,
+        mock_head: MagicMock,
     ) -> None:
         """Test fallback to next provider on auth failure."""
-        with (
-            patch("twat_fs.upload_providers.s3.get_provider") as mock_s3_get_provider,
-            patch("twat_fs.upload_providers.dropbox.get_provider") as mock_dropbox_get_provider,
-        ):
-            # S3 provider fails to initialize
-            mock_s3_get_provider.return_value = None
+        with patch.object(s3, "get_provider", return_value=None) as create_s3:
+            assert upload_file(test_file, provider=["s3", "dropbox"]) == TEST_URL
 
-            # Dropbox provider works
-            mock_dropbox_client = MagicMock()
-            mock_dropbox_client.upload_file.return_value = TEST_URL
-            mock_dropbox_get_provider.return_value = mock_dropbox_client
-
-            url = upload_file(test_file, provider=["s3", "dropbox"])
-            assert url == TEST_URL
-
-            # S3 provider should not be called since it failed to initialize
-            mock_s3_provider.assert_not_called()
-
-            # Dropbox provider should be called
-            mock_dropbox_client.upload_file.assert_called_once_with(
-                local_path=test_file,
-                remote_path=None,
-                unique=False,
-                force=False,
-                upload_path=None,
-            )
+        create_s3.assert_called_once()
+        mock_head.assert_called_once()
+        assert mock_head.call_args.args == (TEST_URL,)
+        mock_dropbox_provider.upload_file.assert_called_once_with(
+            test_file, None, unique=False, force=False, upload_path=None
+        )
 
     @pytest.mark.skipif(not HAS_S3 or not HAS_DROPBOX, reason="S3 or Dropbox dependencies not installed")
     def test_upload_fallback_on_upload_failure(
@@ -430,41 +349,12 @@ class TestUploadFile:
         mock_dropbox_provider: MagicMock,
     ) -> None:
         """Test fallback to next provider on upload failure."""
-        mock_s3_provider.side_effect = Exception("Upload failed")
-        mock_dropbox_provider.return_value = TEST_URL
+        mock_s3_provider.upload_file.side_effect = Exception("Upload failed")
 
-        with (
-            patch("twat_fs.upload_providers.s3.get_provider") as mock_s3_get_provider,
-            patch("twat_fs.upload_providers.dropbox.get_provider") as mock_dropbox_get_provider,
-        ):
-            mock_s3_client = MagicMock()
-            mock_s3_client.upload_file.side_effect = Exception("Upload failed")
-            mock_s3_get_provider.return_value = mock_s3_client
+        assert upload_file(test_file, provider=["s3", "dropbox"]) == TEST_URL
 
-            mock_dropbox_client = MagicMock()
-            mock_dropbox_client.upload_file.return_value = TEST_URL
-            mock_dropbox_get_provider.return_value = mock_dropbox_client
-
-            url = upload_file(test_file, provider=["s3", "dropbox"])
-            assert url == TEST_URL
-
-            # S3 provider should be called and fail
-            mock_s3_client.upload_file.assert_called_once_with(
-                local_path=test_file,
-                remote_path=None,
-                unique=False,
-                force=False,
-                upload_path=None,
-            )
-
-            # Dropbox provider should be called and succeed
-            mock_dropbox_client.upload_file.assert_called_once_with(
-                local_path=test_file,
-                remote_path=None,
-                unique=False,
-                force=False,
-                upload_path=None,
-            )
+        for client in (mock_s3_provider, mock_dropbox_provider):
+            client.upload_file.assert_called_once_with(test_file, None, unique=False, force=False, upload_path=None)
 
     def test_all_providers_fail(self, test_file: Path) -> None:
         """Test error when all providers fail."""
@@ -472,7 +362,7 @@ class TestUploadFile:
         with patch("twat_fs.upload_providers.factory.ProviderFactory.create_provider") as mock_create_provider:
             mock_create_provider.return_value = None
 
-            with pytest.raises(ValueError, match="No provider available or all providers failed"):
+            with pytest.raises(NonRetryableError, match="all providers failed"):
                 upload_file(test_file)
 
     def test_invalid_provider(self, test_file: Path) -> None:
@@ -480,7 +370,7 @@ class TestUploadFile:
         with pytest.raises(ValueError, match="Invalid provider"):
             upload_file(test_file, provider="invalid")
 
-    def test_upload_with_s3_provider(self, test_file: Path, mock_s3_provider: MagicMock) -> None:
+    def test_upload_with_s3_provider(self, test_file: Path) -> None:
         """Test upload with S3 provider."""
         # Mock the _try_upload_with_provider function to return a successful result
         with patch("twat_fs.upload._try_upload_with_provider") as mock_try_upload:
@@ -497,7 +387,7 @@ class TestUploadFile:
             # Verify the mock was called with the correct arguments
             mock_try_upload.assert_called_once_with("s3", test_file, UploadOptions())
 
-    def test_s3_upload_failure(self, test_file: Path, mock_s3_provider: MagicMock) -> None:
+    def test_s3_upload_failure(self, test_file: Path) -> None:
         """Test S3 upload failure."""
         # Mock the _try_upload_with_provider function to raise an exception
         with patch("twat_fs.upload._try_upload_with_provider") as mock_try_upload:
@@ -515,94 +405,50 @@ class TestEdgeCases:
     """Test edge cases and error handling."""
 
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
-    def test_empty_file(self, tmp_path: Path) -> None:
+    def test_empty_file(self, tmp_path: Path, mock_s3_provider: MagicMock) -> None:
         """Test uploading an empty file."""
         test_file = tmp_path / "empty.txt"
         test_file.touch()
 
-        with patch("twat_fs.upload_providers.s3.get_provider") as mock_provider:
-            client = MagicMock()
-            client.upload_file.return_value = TEST_URL
-            mock_provider.return_value = client
-
-            url = upload_file(test_file, provider="s3")
-            assert url == TEST_URL
-
-            client.upload_file.assert_called_once_with(
-                local_path=test_file,
-                remote_path=None,
-                unique=False,
-                force=False,
-                upload_path=None,
-            )
+        assert upload_file(test_file, provider="s3") == TEST_URL
+        mock_s3_provider.upload_file.assert_called_once_with(
+            test_file, None, unique=False, force=False, upload_path=None
+        )
 
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
-    def test_special_characters_in_filename(self, tmp_path: Path) -> None:
+    def test_special_characters_in_filename(self, tmp_path: Path, mock_s3_provider: MagicMock) -> None:
         """Test uploading a file with special characters in the name."""
         test_file = tmp_path / "test!@#$%^&*.txt"
         test_file.write_text("test content")
 
-        with patch("twat_fs.upload_providers.s3.get_provider") as mock_provider:
-            client = MagicMock()
-            client.upload_file.return_value = TEST_URL
-            mock_provider.return_value = client
-
-            url = upload_file(test_file, provider="s3")
-            assert url == TEST_URL
-
-            client.upload_file.assert_called_once_with(
-                local_path=test_file,
-                remote_path=None,
-                unique=False,
-                force=False,
-                upload_path=None,
-            )
+        assert upload_file(test_file, provider="s3") == TEST_URL
+        mock_s3_provider.upload_file.assert_called_once_with(
+            test_file, None, unique=False, force=False, upload_path=None
+        )
 
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
-    def test_unicode_filename(self, tmp_path: Path) -> None:
+    def test_unicode_filename(self, tmp_path: Path, mock_s3_provider: MagicMock) -> None:
         """Test uploading a file with Unicode characters in the name."""
         test_file = tmp_path / "test_文件.txt"
         test_file.write_text("test content")
 
-        with patch("twat_fs.upload_providers.s3.get_provider") as mock_provider:
-            client = MagicMock()
-            client.upload_file.return_value = TEST_URL
-            mock_provider.return_value = client
-
-            url = upload_file(test_file, provider="s3")
-            assert url == TEST_URL
-
-            client.upload_file.assert_called_once_with(
-                local_path=test_file,
-                remote_path=None,
-                unique=False,
-                force=False,
-                upload_path=None,
-            )
+        assert upload_file(test_file, provider="s3") == TEST_URL
+        mock_s3_provider.upload_file.assert_called_once_with(
+            test_file, None, unique=False, force=False, upload_path=None
+        )
 
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
-    def test_very_long_filename(self, tmp_path: Path) -> None:
+    def test_very_long_filename(self, tmp_path: Path, mock_s3_provider: MagicMock) -> None:
         """Test uploading a file with a very long name."""
         # Use a shorter filename to avoid OS limitations
         long_name = "a" * 100 + ".txt"  # Shorter but still long filename
         test_file = tmp_path / long_name
         test_file.write_text("test content")
 
-        with patch("twat_fs.upload_providers.s3.get_provider") as mock_provider:
-            client = MagicMock()
-            client.upload_file.return_value = TEST_URL
-            mock_provider.return_value = client
-
-            url = upload_file(test_file, provider="s3")
-            assert url == TEST_URL
-
-            client.upload_file.assert_called_once_with(
-                local_path=test_file,
-                remote_path=None,
-                unique=False,
-                force=False,
-                upload_path=None,
-            )
+        assert upload_file(test_file, provider="s3") == TEST_URL
+        mock_s3_provider.upload_file.assert_called_once_with(
+            test_file, None, unique=False, force=False, upload_path=None
+        )
 
     def test_nonexistent_file(self) -> None:
         """Test uploading a nonexistent file."""
@@ -630,27 +476,16 @@ class TestEdgeCases:
 
     @pytest.mark.parametrize("size_mb", [1, 5, 10])
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
-    def test_different_file_sizes(self, tmp_path: Path, size_mb: int) -> None:
+    def test_different_file_sizes(self, tmp_path: Path, size_mb: int, mock_s3_provider: MagicMock) -> None:
         """Test uploading files of different sizes."""
         test_file = tmp_path / f"test_{size_mb}mb.txt"
         with test_file.open("wb") as f:
             f.write(b"0" * (size_mb * 1024 * 1024))
 
-        with patch("twat_fs.upload_providers.s3.get_provider") as mock_provider:
-            client = MagicMock()
-            client.upload_file.return_value = TEST_URL
-            mock_provider.return_value = client
-
-            url = upload_file(test_file, provider="s3")
-            assert url == TEST_URL
-
-            client.upload_file.assert_called_once_with(
-                local_path=test_file,
-                remote_path=None,
-                unique=False,
-                force=False,
-                upload_path=None,
-            )
+        assert upload_file(test_file, provider="s3") == TEST_URL
+        mock_s3_provider.upload_file.assert_called_once_with(
+            test_file, None, unique=False, force=False, upload_path=None
+        )
 
 
 class TestCatboxProvider:
@@ -797,16 +632,16 @@ def test_circular_fallback(
     mock_catbox_provider: MagicMock,
 ) -> None:
     """Test circular fallback between providers."""
-    # Make all providers fail once
-    mock_s3_provider.upload_file.side_effect = RetryableError("S3 failed", "s3")
-    mock_dropbox_provider.upload_file.side_effect = RetryableError("Dropbox failed", "dropbox")
+    # Only the last provider reports a temporary error.
+    mock_s3_provider.upload_file.side_effect = NonRetryableError("S3 failed", "s3")
+    mock_dropbox_provider.upload_file.side_effect = NonRetryableError("Dropbox failed", "dropbox")
     mock_catbox_provider.upload_file.side_effect = [
         RetryableError("Catbox failed first", "catbox"),  # First try fails
         "https://catbox.moe/success.txt",  # Second try succeeds
     ]
 
-    # Try upload starting with S3
-    url = upload_file(test_file, provider="s3")
+    with patch("twat_fs.upload.PROVIDERS_PREFERENCE", ["s3", "dropbox", "catbox"]), patch("time.sleep"):
+        url = upload_file(test_file)
     assert url == "https://catbox.moe/success.txt"
 
     # Verify the circular fallback order
@@ -844,15 +679,16 @@ def test_custom_provider_list_circular_fallback(
 ) -> None:
     """Test circular fallback with custom provider list."""
     # Make providers fail in sequence
-    mock_catbox_provider.upload_file.side_effect = RetryableError("Catbox failed", "catbox")
-    mock_s3_provider.upload_file.side_effect = RetryableError("S3 failed", "s3")
+    mock_catbox_provider.upload_file.side_effect = NonRetryableError("Catbox failed", "catbox")
+    mock_s3_provider.upload_file.side_effect = NonRetryableError("S3 failed", "s3")
     mock_dropbox_provider.upload_file.side_effect = [
         RetryableError("Dropbox failed first", "dropbox"),  # First try fails
         "https://dropbox.com/success.txt",  # Second try succeeds
     ]
 
     # Try upload with custom provider list: ["catbox", "s3", "dropbox"]
-    url = upload_file(test_file, provider=["catbox", "s3", "dropbox"])
+    with patch("time.sleep"):
+        url = upload_file(test_file, provider=["catbox", "s3", "dropbox"])
     assert url == "https://dropbox.com/success.txt"
 
     # Verify the circular fallback order
