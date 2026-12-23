@@ -6,14 +6,12 @@ Protocol definitions for upload providers.
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, NotRequired, Protocol, TypedDict, runtime_checkable, TypeVar
+from typing import Any, ClassVar, NotRequired, Protocol, TypedDict, runtime_checkable
 from pathlib import Path
 
 from twat_fs.upload_providers.provider_types import UploadResult
 
 # Type variable for covariant return types
-T_co = TypeVar("T_co", covariant=True)
-T_ret = TypeVar("T_ret", bound=UploadResult)
 
 
 class ProviderHelp(TypedDict):

@@ -20,6 +20,7 @@ import fire
 import requests
 from loguru import logger
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from twat_fs.upload import (
@@ -99,7 +100,7 @@ class UploadProviderCommands:
                 console.print(f"\n[red]Provider {provider_id} is not ready[/red]")
                 console.print(f"\n[yellow]Reason:[/yellow] {result.explanation}")
                 console.print("\n[yellow]Setup Instructions:[/yellow]")
-                console.print(result.help_info.get("setup", "No setup instructions available"))
+                console.print(escape(result.help_info.get("setup", "No setup instructions available")))
 
     def _display_all_providers_status_table(self, *, online: bool, console: Console) -> None:
         table = Table(title="Provider Setup Status", show_lines=True)
@@ -145,7 +146,7 @@ class UploadProviderCommands:
 
                 details = info.explanation
                 if info.help_info.get("setup"):
-                    details = f"{details}\n{info.help_info['setup']}"
+                    details = f"{details}\n{escape(info.help_info['setup'])}"
 
                 if online:
                     time_val = ""

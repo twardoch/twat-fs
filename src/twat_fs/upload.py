@@ -37,7 +37,7 @@ provider in the preference list is tried.  Pass ``fragile=True`` via
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, TYPE_CHECKING, cast  # Added cast
+from typing import Any, TYPE_CHECKING  # Added cast
 from dataclasses import dataclass
 from enum import Enum, auto
 import hashlib
@@ -412,7 +412,7 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
     help_info = get_provider_help(provider)  # Get help_info once
 
     if not provider_module:
-        setup_text = help_info.get("setup", "") if help_info else "Provider module not found."
+        setup_text = help_info.get("setup", "") if help_info else _unavailable_hint(provider)
         return ProviderInfo(
             success=False,
             explanation=f"Provider '{provider}' is not available.",
@@ -466,6 +466,13 @@ def setup_providers(*, verbose: bool = False, online: bool = False) -> dict[str,
     return results
 
 
+def _unavailable_hint(provider: str) -> str:
+    """Say which extra to install when an optional provider cannot be imported."""
+    if provider in ("dropbox", "fal", "s3"):
+        return f"Install its dependencies with: uv pip install 'twat-fs[{provider}]'"
+    return "Provider module not found."
+
+
 def _get_provider_module(provider: str) -> Provider | None:
     """Get a provider module with error handling."""
     try:
@@ -499,7 +506,7 @@ def _try_upload_with_provider(
                 metadata={
                     "provider": provider_name,
                     "success": False,
-                    "error": f"Provider {provider_name} not found",
+                    "error": f"Provider {provider_name} not found. {_unavailable_hint(provider_name)}",
                 },
             )
 

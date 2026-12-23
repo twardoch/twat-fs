@@ -64,7 +64,6 @@ docs = [
 test = [
   'pytest>=8.3.4',
   'pytest-cov>=6.0.0',
-  'pytest-benchmark>=5.1.0',
   'pytest-mock>=3.14.0',
   'pytest-asyncio>=0.25.3',
   'pytest-timeout>=2.3.1',
@@ -300,10 +299,3 @@ python_files = ['test_*.py']
 python_functions = ['test_*']
 testpaths = ['tests']
 
-[tool.pytest-benchmark]
-compare = ["min", "max", "mean", "stddev", "median", "iqr", "ops", "rounds"]
-histogram = true
-min_rounds = 100
-min_time = 0.1
-save_data = true
-storage = "file"

@@ -11,23 +11,20 @@ Command-line interface for twat-fs package.
 
 Usage:
     twat-fs upload FILE [--provider PROVIDER]
-    twat-fs setup provider PROVIDER
-    twat-fs setup all
-
-Commands:
-    upload      Upload a file using the specified provider
-    setup       Check provider setup and configuration
+    twat-fs upload_provider status [PROVIDER] [--online]
+    twat-fs upload_provider list
+    twat-fs version
 
 Examples:
-    # Upload a file using default provider
+    # Upload a file with the default provider order
     twat-fs upload path/to/file.txt
 
-    # Upload using specific provider
+    # Upload with a specific provider
     twat-fs upload path/to/file.txt --provider s3
 
     # Check provider setup
-    twat-fs setup provider s3
-    twat-fs setup all
+    twat-fs upload_provider status s3
+    twat-fs upload_provider status
 """
 
 from twat_fs.cli import main

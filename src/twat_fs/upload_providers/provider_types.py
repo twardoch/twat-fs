@@ -4,7 +4,7 @@
 Common types used across upload providers.
 """
 
-from enum import Enum, StrEnum
+from enum import StrEnum
 from typing import Any
 
 

@@ -17,7 +17,6 @@ from typing import (
     runtime_checkable,
     BinaryIO,
     ClassVar,
-    TypeVar,
     TYPE_CHECKING,
 )
 from collections.abc import Callable  # For explicit type hint
@@ -50,9 +49,6 @@ class SimpleProviderClient(Protocol):
             UploadResult containing the URL and status
         """
         ...
-
-
-T = TypeVar("T", bound="BaseProvider")
 
 
 class BaseProvider(ABC, Provider):

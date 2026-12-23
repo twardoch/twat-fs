@@ -13,8 +13,6 @@ from pathlib import Path
 from typing import (
     Any,
     BinaryIO,
-    TypeVar,
-    ParamSpec,
     TYPE_CHECKING,
 )
 from collections.abc import Generator
@@ -33,8 +31,6 @@ if TYPE_CHECKING:
     from twat_fs.upload_providers.protocols import Provider
 
 # Type variables for generic functions
-T = TypeVar("T")
-P = ParamSpec("P")
 
 
 def create_provider_help(

@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
-from datetime import datetime, timezone, UTC
+from datetime import datetime, UTC
 from typing import TypedDict, TYPE_CHECKING
 from urllib import parse
 

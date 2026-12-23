@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file gives coding agents guidance for this repository.
 
 ## Project Overview
 
@@ -28,9 +28,6 @@ hatch run type-check                    # or: mypy src/twat_fs tests
 
 # Test with coverage
 hatch run test-cov
-
-# Benchmarks
-hatch run test:bench
 ```
 
 ## Architecture
@@ -54,7 +51,7 @@ The upload system revolves around a **provider protocol** pattern:
 
 1. **`upload_providers/core.py`** — Retry decorators (`@with_retry`, `@with_async_retry`), error types (`RetryableError` vs `NonRetryableError`), URL validation, timing metrics.
 
-1. **`upload_providers/__init__.py`** — `PROVIDERS_PREFERENCE` list defines fallback order. Anonymous providers first (catbox, litterbox, x0at, ...), authenticated last (fal, s3, dropbox).
+1. **`upload_providers/__init__.py`** — `PROVIDERS_PREFERENCE` list defines fallback order. Anonymous providers first (litterbox, x0at, ...; catbox last of them), authenticated last (fal, s3, dropbox).
 
 ### Upload Orchestration
 
@@ -92,7 +89,7 @@ The upload system revolves around a **provider protocol** pattern:
 
 ## Provider Preference Order
 
-Anonymous (no setup): catbox → litterbox → x0at → tmpfilelink → tmpfilesorg → senditsh → www0x0 → uguu → pixeldrain → filebin
+Anonymous (no setup): litterbox → x0at → tmpfilelink → tmpfilesorg → senditsh → www0x0 → uguu → pixeldrain → filebin → catbox
 
 Authenticated (require env vars): fal (`FAL_KEY`), s3 (`AWS_S3_BUCKET`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`), dropbox (`DROPBOX_ACCESS_TOKEN`)
 

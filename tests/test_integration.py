@@ -85,6 +85,7 @@ def large_file(large_test_file):
     return large_test_file
 
 
+@pytest.mark.online
 @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
 class TestS3Integration:
     """Integration tests for S3 provider."""
@@ -120,6 +121,7 @@ class TestS3Integration:
         assert url and url.startswith("http")
 
 
+@pytest.mark.online
 @pytest.mark.skipif(not HAS_DROPBOX, reason="Dropbox dependencies not installed")
 class TestDropboxIntegration:
     """Test Dropbox integration."""
@@ -157,6 +159,7 @@ class TestDropboxIntegration:
             assert "expired_access_token" in str(e) or "not configured" in str(e)
 
 
+@pytest.mark.online
 @pytest.mark.skipif(not HAS_FAL, reason="FAL dependencies not installed")
 class TestFalIntegration:
     """Integration tests for FAL provider."""

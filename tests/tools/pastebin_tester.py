@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# this_file: pastebin_tester.py
+# this_file: tests/tools/pastebin_tester.py
 """
 Test anonymous file-upload services with a real file, verify round-trip
 integrity, collect stats, and update fileshare.toml with findings.
@@ -13,7 +13,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone, UTC
+from datetime import datetime, UTC
 from pathlib import Path
 
 import httpx

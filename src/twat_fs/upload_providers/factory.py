@@ -8,8 +8,7 @@ This module centralizes the creation of providers and standardizes error handlin
 from __future__ import annotations
 
 import importlib
-from typing import Any, TypeVar, cast, TYPE_CHECKING
-from collections.abc import Callable
+from typing import cast, TYPE_CHECKING
 
 from loguru import logger
 
@@ -22,7 +21,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 # Type variable for provider classes
-T = TypeVar("T", bound=Provider)
 
 
 class ProviderFactory:

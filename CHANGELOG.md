@@ -22,8 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The `file2url` script pointed at a function that does not exist.
-- `ExpirationTime` and `RetryStrategy` are `StrEnum`s, so converting a default Litterbox expiration to text keeps its value instead of falling back to 24 hours.
 - `rich` was used but not declared.
+- A missing provider extra is reported with the install command.
 
 ### Removed
 

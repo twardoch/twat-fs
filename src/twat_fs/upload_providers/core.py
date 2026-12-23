@@ -8,7 +8,7 @@ Provides common functionality for retrying uploads, handling errors, and managin
 import asyncio
 import functools
 import time
-from enum import Enum, StrEnum
+from enum import StrEnum
 from pathlib import Path
 from typing import (
     TypeVar,
@@ -26,7 +26,7 @@ try:
     from twat_cache import ucache
 except ImportError:
 
-    def ucache(func: Callable[..., Any] | None = None, **_kwargs: Any) -> Any:  # type: ignore[no-redef,misc]
+    def ucache(func: Callable[..., Any] | None = None, **_kwargs: Any) -> Any:  # type: ignore[no-redef,misc,unused-ignore]
         """No-op stand-in for ``twat_cache.ucache``, used bare or with arguments."""
         return (lambda fn: fn) if func is None else func
 
@@ -36,7 +36,6 @@ from twat_fs.exceptions import TwatFsError
 
 # Type variables for generic decorators
 T_co = TypeVar("T_co", covariant=True)
-R_co = TypeVar("R_co", str, UploadResult, covariant=True)
 P = ParamSpec("P")
 
 # Constants for URL validation
