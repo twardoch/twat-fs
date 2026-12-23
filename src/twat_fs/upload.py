@@ -4,8 +4,7 @@
 Unified file-upload interface with automatic provider fallback.
 
 ``twat-fs`` can upload a file to any of its supported storage providers and
-return a public URL.  When a provider fails it automatically tries the next
-one in the preference order.
+return a public URL.  Fallback requires a known pre-submission failure.
 
 Provider categories
 -------------------
@@ -28,10 +27,9 @@ Main entry point
 
 Fallback behaviour
 ------------------
-On a retryable error (network hiccup) the same provider is retried once with
-exponential back-off.  On a non-retryable error (auth failure, quota) the next
-provider in the preference list is tried.  Pass ``fragile=True`` via
-:class:`UploadOptions` to disable all fallback and fail fast.
+Each provider is called once. A missing provider, missing configuration or
+failure to establish a connection can safely move to the next provider.
+An uncertain outcome or failed verification stops the upload.
 """
 
 from __future__ import annotations
@@ -50,14 +48,18 @@ from twat_fs.upload_providers import (
     PROVIDERS_PREFERENCE,
     get_provider_help,
     get_provider_module,
-    Provider,
-    RetryableError,
     NonRetryableError,
     UploadResult,
     ProviderFactory,
     ProviderHelp,  # Added import
 )
-from twat_fs.upload_providers.core import with_retry
+from twat_fs.upload_providers.core import (
+    BeforeSubmissionError,
+    UnverifiedUploadError,
+    connection_not_established,
+    redact,
+)
+from twat_fs.upload_providers.simple import reject_destination_options
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -73,7 +75,7 @@ class UploadOptions:
     remote_path: str | Path | None = None
     unique: bool = False
     force: bool = False
-    upload_path: str | None = None  # Note: CLI calls this remote_path in some contexts
+    upload_path: str | None = None
     fragile: bool = False
 
 
@@ -147,29 +149,15 @@ def _perform_test_upload_and_validation(
             timing_metrics["total_duration"] = timing_metrics["end_time"] - timing_metrics["start_time"]
             return (
                 False,
-                f"URL validation failed: status {response.status_code}",
+                f"uploaded but unverified: {redact(url)} (HTTP {response.status_code})",
                 timing_metrics,
             )
 
-    except ValueError as e:
-        timing_metrics["upload_duration"] = time.time() - upload_start_time if upload_start_time else 0.0
+    except Exception as e:
         timing_metrics["end_time"] = time.time()
         timing_metrics["total_duration"] = timing_metrics["end_time"] - timing_metrics["start_time"]
-        if "401" in str(e) or "authentication" in str(e).lower():
-            return False, f"Authentication required: {e}", timing_metrics
-        return False, f"Upload failed: {e}", timing_metrics
-    except requests.RequestException as e:
-        timing_metrics["validation_duration"] = (
-            time.time() - validation_start_time if "validation_start_time" in locals() else 0.0
-        )
-        timing_metrics["end_time"] = time.time()
-        timing_metrics["total_duration"] = timing_metrics["end_time"] - timing_metrics["start_time"]
-        return False, f"URL validation failed: {e}", timing_metrics
-    except Exception as e:  # Catch any other upload related error
-        timing_metrics["upload_duration"] = time.time() - upload_start_time if upload_start_time else 0.0
-        timing_metrics["end_time"] = time.time()
-        timing_metrics["total_duration"] = timing_metrics["end_time"] - timing_metrics["start_time"]
-        return False, f"Unexpected upload error: {e}", timing_metrics
+        outcome = f"uploaded but unverified: {redact(url)}" if url else "upload outcome unknown"
+        return False, f"{outcome}: {redact(e)}", timing_metrics
 
     # Download and verify
     max_retries = 3
@@ -196,52 +184,14 @@ def _perform_test_upload_and_validation(
                 time.sleep(retry_delay)
                 retry_delay *= 2
         except Exception as e:
-            last_error_message = f"Download attempt {attempt + 1} failed: {e}"
+            last_error_message = f"Download attempt {attempt + 1} failed: {redact(e)}"
             if attempt < max_retries - 1:
                 time.sleep(retry_delay)
                 retry_delay *= 2
 
     timing_metrics["end_time"] = time.time()
     timing_metrics["total_duration"] = timing_metrics["end_time"] - timing_metrics["start_time"]
-    return False, last_error_message, timing_metrics
-
-
-def _verify_downloaded_file_hash(
-    url: str, original_hash: str, timing_metrics: dict[str, float]
-) -> tuple[bool, str, dict[str, float]]:
-    """Downloads file from URL and verifies its hash against original_hash."""
-    max_retries = 3
-    retry_delay = 2.0
-    last_error_message = "Download failed after retries"
-
-    for attempt in range(max_retries):
-        try:
-            dl_response = requests.get(url, timeout=30)
-            if dl_response.status_code == 200:
-                downloaded_hash = hashlib.sha256(dl_response.content).hexdigest()
-                if original_hash == downloaded_hash:
-                    timing_metrics["end_time"] = time.time()  # Final end time
-                    timing_metrics["total_duration"] = timing_metrics["end_time"] - timing_metrics["start_time"]
-                    return True, "Online test passed successfully (download verified)", timing_metrics
-                else:
-                    last_error_message = (
-                        f"Content verification failed: original {original_hash}, downloaded {downloaded_hash}"
-                    )
-            else:
-                last_error_message = f"Download failed with status {dl_response.status_code}"
-
-            if attempt < max_retries - 1:
-                time.sleep(retry_delay)
-                retry_delay *= 2
-        except Exception as e:
-            last_error_message = f"Download attempt {attempt + 1} failed: {e}"
-            if attempt < max_retries - 1:
-                time.sleep(retry_delay)
-                retry_delay *= 2
-
-    timing_metrics["end_time"] = time.time()  # Final end time if all retries fail
-    timing_metrics["total_duration"] = timing_metrics["end_time"] - timing_metrics["start_time"]
-    return False, last_error_message, timing_metrics
+    return False, f"uploaded but unverified: {redact(url)} ({last_error_message})", timing_metrics
 
 
 def _test_provider_online(
@@ -314,7 +264,7 @@ def _test_provider_online(
         if "read_duration" in locals() and "final_timing_metrics" in locals():
             final_timing_metrics["read_duration"] = read_duration
 
-        return False, f"Unexpected error during test setup: {e}", final_timing_metrics
+        return False, f"Unexpected error during test setup: {redact(e)}", final_timing_metrics
 
 
 def _check_provider_client_readiness(  # Changed help_info type
@@ -399,7 +349,8 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
     Returns:
         ProviderInfo: Provider status information
     """
-    # logger.debug(f"Setting up provider: {provider}, verbose={verbose}, online={online}") # verbose not used by helpers directly
+    if not provider.isidentifier():
+        return ProviderInfo(False, f"Invalid provider: {redact(provider)}", {})
 
     if provider.lower() == "simple":
         return ProviderInfo(
@@ -437,11 +388,11 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
         return provider_info
 
     except Exception as e:
-        logger.error(f"Error during setup of provider {provider}: {e}")
+        logger.error(f"Error during setup of provider {provider}: {redact(e)}")
         setup_text = help_info.get("setup", "") if help_info else "Setup failed due to an error."
         return ProviderInfo(
             success=False,
-            explanation=f"Provider '{provider}' setup failed: {e}",
+            explanation=f"Provider '{provider}' setup failed: {redact(e)}",
             help_info={"setup": setup_text},
         )
 
@@ -473,148 +424,46 @@ def _unavailable_hint(provider: str) -> str:
     return "Provider module not found."
 
 
-def _get_provider_module(provider: str) -> Provider | None:
-    """Get a provider module with error handling."""
-    try:
-        return ProviderFactory.get_provider_module(provider)
-    except Exception as e:
-        logger.error(f"Error getting provider module {provider}: {e}")
-        return None
-
-
 def _try_upload_with_provider(
     provider_name: str,
     file_path: str | Path,
     options: UploadOptions,
 ) -> UploadResult:
-    """Try to upload a file with a specific provider."""
-    # Initialize timing variables
-    start_time = time.time()
-    read_start = time.time()
-    read_duration = 0.0
-    upload_start = 0.0
-    upload_duration = 0.0
-    validation_start = 0.0
-    validation_duration = 0.0
+    """Submit once. Keep verification failures distinct from connection setup failures."""
+    if not ProviderFactory.get_provider_module(provider_name):
+        msg = f"Provider {provider_name} not found. {_unavailable_hint(provider_name)}"
+        raise BeforeSubmissionError(msg, provider_name)
+    provider = ProviderFactory.create_provider(provider_name)
+    if not provider:
+        msg = f"Provider {provider_name} not configured"
+        raise BeforeSubmissionError(msg, provider_name)
+
+    logger.info(f"Uploading {file_path} to {provider_name}...")
+    start = time.monotonic()
+    result = provider.upload_file(
+        file_path,
+        options.remote_path,
+        unique=options.unique,
+        force=options.force,
+        upload_path=options.upload_path,
+    )
+    logger.info(f"Upload to {provider_name} took {time.monotonic() - start:.2f}s")
+    if isinstance(result, str):
+        result = UploadResult(result)
+    if not result or not result.url:
+        reason = result.metadata.get("error") if result else None
+        raise NonRetryableError(reason or "empty URL returned", provider_name)
+    if result.metadata.get("success") is False:
+        raise UnverifiedUploadError(result.url, result.metadata.get("error", "failed check"), provider_name)
 
     try:
-        # Get the provider module
-        provider_module = _get_provider_module(provider_name)
-        if not provider_module:
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": provider_name,
-                    "success": False,
-                    "error": f"Provider {provider_name} not found. {_unavailable_hint(provider_name)}",
-                },
-            )
-
-        # Create the provider using the factory
-        provider = ProviderFactory.create_provider(provider_name)
-        if not provider:
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": provider_name,
-                    "success": False,
-                    "error": f"Provider {provider_name} not configured",
-                },
-            )
-
-        # Track file read time
-        path = Path(str(file_path))
-        if path.exists():
-            with open(path, "rb") as f:
-                _ = f.read()  # Read file to measure read time
-        read_duration = time.time() - read_start
-
-        # Track upload time
-        logger.info(f"Uploading {file_path} to {provider_name}...")
-        upload_start = time.time()
-        upload_result = provider.upload_file(
-            file_path,
-            options.remote_path,
-            unique=options.unique,
-            force=options.force,
-            upload_path=options.upload_path,
-        )
-        upload_duration = time.time() - upload_start
-
-        # Convert string result to UploadResult if needed
-        result = (
-            UploadResult(url=upload_result, metadata={"provider": provider_name})
-            if isinstance(upload_result, str)
-            else upload_result
-        )
-
-        if not result.url or result.metadata.get("success") is False:
-            return result
-
-        validation_start = time.time()
-        try:
-            response = requests.head(
-                result.url,
-                timeout=30,
-                allow_redirects=True,
-                headers={"User-Agent": "twat-fs/1.0"},
-            )
-            if response.status_code not in (200, 201, 202, 203, 204):
-                logger.warning(f"URL validation failed: status {response.status_code}")
-        except Exception as e:
-            logger.warning(f"URL validation failed: {e}")
-        validation_duration = time.time() - validation_start
-
-        end_time = time.time()
-        total_duration = end_time - start_time
-
-        # Create timing metrics
-        timing = {
-            "start_time": start_time,
-            "end_time": end_time,
-            "total_duration": total_duration,
-            "read_duration": read_duration,
-            "upload_duration": upload_duration,
-            "validation_duration": validation_duration,
-            "provider": provider_name,
-        }
-
-        # Add timing information
-        result.metadata["timing"] = timing
-
-        # Log timing information
-        logger.info(
-            f"Upload timing for {provider_name}: "
-            f"total={total_duration:.2f}s, "
-            f"read={read_duration:.2f}s, "
-            f"upload={upload_duration:.2f}s, "
-            f"validation={validation_duration:.2f}s"
-        )
-
-        return result
-    except (PermissionError, RetryableError, NonRetryableError):
-        raise
-    except Exception as e:
-        end_time = time.time()
-        total_duration = end_time - start_time
-
-        return UploadResult(
-            url="",
-            metadata={
-                "provider": provider_name,
-                "success": False,
-                "error": f"Upload failed: {e}",
-                "timing": {
-                    "start_time": start_time,
-                    "end_time": end_time,
-                    "total_duration": total_duration,
-                    "read_duration": read_duration,
-                    "upload_duration": upload_duration,
-                    "validation_duration": validation_duration,
-                    "provider": provider_name,
-                },
-            },
-        )
+        response = requests.head(result.url, timeout=30, allow_redirects=True, headers={"User-Agent": "twat-fs/1.0"})
+        if response.status_code not in (200, 201, 202, 203, 204):
+            msg = f"URL validation failed: HTTP {response.status_code}"
+            raise ValueError(msg)
+    except Exception as exc:
+        raise UnverifiedUploadError(result.url, exc, provider_name) from None
+    return result
 
 
 def upload_file(
@@ -662,26 +511,26 @@ def upload_file(
         raise ValueError(msg)
     for p in providers:
         if p not in PROVIDERS_PREFERENCE:
-            msg = f"Invalid provider: {p}"
+            msg = f"Invalid provider: {redact(p)}"
             raise ValueError(msg)
 
-    attempt = _try_upload_with_provider
-    if not current_options.fragile:
-        attempt = with_retry(max_attempts=2, exceptions=(RetryableError,))(attempt)
+        reject_destination_options(p, current_options.remote_path, current_options.unique, current_options.force)
 
     for name in dict.fromkeys(providers):
         try:
-            result = attempt(name, file_path, current_options)
-            if result.url and result.metadata.get("success") is not False:
-                return result.url
-            cause = None
-            reason = result.metadata.get("error", "empty URL returned")
-        except (RetryableError, NonRetryableError) as exc:
-            cause = exc
-            reason = str(exc)
-        logger.warning(f"Provider {name} failed: {reason}")
-        if current_options.fragile:
-            break
+            return _try_upload_with_provider(name, file_path, current_options).url
+        except UnverifiedUploadError:
+            raise
+        except (FileNotFoundError, PermissionError) as exc:
+            raise type(exc)(redact(exc)) from None
+        except Exception as exc:
+            reason = redact(exc)
+            if not isinstance(exc, BeforeSubmissionError) and not connection_not_established(exc):
+                msg = f"{name} upload outcome unknown: {reason}"
+                raise NonRetryableError(msg, name) from None
+            logger.warning(f"Provider {name} unavailable before submission: {reason}")
+            if current_options.fragile:
+                break
 
     msg = f"No provider available or all providers failed: {name}: {reason}"
-    raise NonRetryableError(msg, name) from cause
+    raise NonRetryableError(msg, name)

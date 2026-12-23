@@ -77,6 +77,7 @@ class SenditshProvider(BaseProvider):
                 "User-Agent": "twat-fs/1.0",
             },
             timeout=60,
+            allow_redirects=False,
         )
 
         # Use standardized HTTP response handling
@@ -100,42 +101,23 @@ class SenditshProvider(BaseProvider):
         Returns:
             UploadResult containing the URL and status
         """
-        try:
-            url = self._do_upload(file)
+        url = self._do_upload(file)
 
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=True,
-            )
+        log_upload_attempt(
+            provider_name=self.provider_name,
+            file_path=file.name,
+            success=True,
+        )
 
-            return UploadResult(
-                url=url,
-                metadata={
-                    "provider": self.provider_name,
-                    "success": True,
-                    "raw_url": url,
-                    "single_download": True,
-                },
-            )
-        except NonRetryableError:
-            raise
-        except Exception as e:
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=False,
-                error=e,
-            )
-
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": self.provider_name,
-                    "success": False,
-                    "error": str(e),
-                },
-            )
+        return UploadResult(
+            url=url,
+            metadata={
+                "provider": self.provider_name,
+                "success": True,
+                "raw_url": url,
+                "single_download": True,
+            },
+        )
 
     @classmethod
     def get_credentials(cls) -> None:
@@ -174,9 +156,9 @@ def upload_file(
 
     Args:
         local_path: Path to the file to upload
-        remote_path: Optional remote path (ignored for simple providers)
-        unique: Ignored for this provider
-        force: Ignored for this provider
+        remote_path: Unsupported by this provider
+        unique: Unsupported by this provider
+        force: Unsupported by this provider
         upload_path: Ignored for this provider
 
     Returns:

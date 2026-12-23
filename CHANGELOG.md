@@ -21,9 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Uploads retry temporary failures once per provider. Fragile mode stops on the first failure. Exhausted uploads raise `NonRetryableError` with the last provider and reason. Empty selections raise `ValueError`.
+- Uploads submit once per provider. Only confirmed pre-submission failures permit fallback. An unknown outcome stops the operation. Failed verification preserves the URL and exits unsuccessfully.
+- S3 uses a single conditional PUT and Dropbox uses add mode for both upload sizes. Only explicit force allows replacement. Both providers honour exact destinations, directory prefixes and unique names. Other providers reject those options.
+- Provider diagnostics redact secrets and signed links. The CLI keeps the complete requested URL on stdout.
+- Dropbox no longer loads dotenv at import. Offline tests isolate child interpreters and create fixtures in pytest temporary directories.
+- The registry tester rejects input aliases and requires explicit overwrite permission.
 - Fire parses boolean flags case-insensitively and rejects invalid values before running a command.
-- S3 now assumes the configured role and leaves web identity authentication to boto3.
+- S3 uses explicit static keys before web identity. With a role ARN and no web identity token file, it uses STS AssumeRole.
 - Provider tests isolate SDK and URL checks offline. Source checkout tests work without installed package metadata, and the mocked event loop test closes its coroutine.
 
 - The `file2url` script pointed at a function that does not exist.
@@ -33,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Duplicate download verification and upload retry loops.
 - `twat_fs.paths`, an unused test image, a one-off provider migration script, duplicated agent instruction files and a finished issue note.
 
 ## [Unreleased]

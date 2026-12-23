@@ -3,13 +3,12 @@
 
 from __future__ import annotations
 
-import subprocess
-import sys
 import tomllib
 from pathlib import Path
 from importlib import metadata
 
 import twat_fs
+from tests import run_python
 
 
 def test_version():
@@ -42,12 +41,9 @@ def test_installed_entry_points() -> None:
 
 def test_python_module_help_smoke() -> None:
     """`python -m twat_fs --help` reaches the provider CLI."""
-    result = subprocess.run(
-        [sys.executable, "-m", "twat_fs", "--help"],
-        check=False,
-        capture_output=True,
-        text=True,
+    output = run_python(
+        "import runpy, sys\n"
+        "sys.argv = ['twat_fs', '--help']\n"
+        "runpy.run_module('twat_fs', run_name='__main__', alter_sys=True)\n"
     )
-    assert result.returncode == 0
-    output = result.stdout + result.stderr
     assert "upload" in output

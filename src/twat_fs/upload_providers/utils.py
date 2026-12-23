@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from contextlib import contextmanager
 from pathlib import Path
+from uuid import uuid4
 from typing import (
     Any,
     BinaryIO,
@@ -22,15 +23,26 @@ from loguru import logger
 
 from twat_fs.upload_providers.core import (
     RetryableError,
+    redact,
     NonRetryableError,
 )
 from twat_fs.upload_providers.protocols import ProviderClient, ProviderHelp
+from twat_fs.upload_providers.simple import reject_destination_options
 from twat_fs.upload_providers.provider_types import UploadResult
 
 if TYPE_CHECKING:
     from twat_fs.upload_providers.protocols import Provider
 
-# Type variables for generic functions
+
+def destination_name(local_name: str, remote_path: str | Path | None, unique: bool) -> str:
+    """Resolve a key or trailing-slash prefix without normalizing remote separators."""
+    key = str(remote_path or "")
+    if not key or key.endswith("/"):
+        key += Path(local_name).name
+    if unique:
+        suffix = Path(key).suffix
+        key = f"{key.removesuffix(suffix)}-{uuid4().hex}{suffix}"
+    return key
 
 
 def create_provider_help(
@@ -201,7 +213,7 @@ def create_provider_instance(
         # Try direct instantiation
         return provider_class()
     except Exception as e:
-        logger.error(f"Failed to initialize provider {provider_name}: {e}")
+        logger.error(f"Failed to initialize provider {provider_name}: {redact(e)}")
         return None
 
 
@@ -228,6 +240,7 @@ def standard_upload_wrapper(
     Raises:
         ValueError: If provider initialization fails
     """
+    reject_destination_options(provider_name, remote_path, kwargs.get("unique", False), kwargs.get("force", False))
     if not provider:
         msg = f"Failed to initialize {provider_name} provider"
         raise ValueError(msg)
@@ -254,4 +267,4 @@ def log_upload_attempt(
     if success:
         logger.info(f"Successfully uploaded {file_path} using {provider_name}")
     else:
-        logger.error(f"Failed to upload {file_path} using {provider_name}: {error}")
+        logger.error(f"Failed to upload {file_path} using {provider_name}: {redact(error)}")

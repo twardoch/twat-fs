@@ -25,6 +25,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from twat_fs.upload_providers.core import UnverifiedUploadError, redact
 from twat_fs.upload import (
     PROVIDERS_PREFERENCE,
     setup_provider as _setup_provider,
@@ -99,7 +100,7 @@ class UploadProviderCommands:
         with console.status("[cyan]Testing provider...[/cyan]"):
             result = _setup_provider(provider_id, verbose=True, online=online)
             if result.success:
-                console.print(f"\n[green]Provider {provider_id} is ready to use[/green]")
+                console.print(f"\n[green]Provider {escape(redact(provider_id))} is ready to use[/green]")
                 if result.help_info.get("max_size"):
                     console.print(f"  Max Size: {result.help_info['max_size']}")
                 if result.help_info.get("retention"):
@@ -109,8 +110,8 @@ class UploadProviderCommands:
                 if online and result.timing:
                     console.print(f"\n[cyan]Online test time: {result.timing.get('total_duration', 0.0):.2f}s[/cyan]")
             else:
-                console.print(f"\n[red]Provider {provider_id} is not ready[/red]")
-                console.print(f"\n[yellow]Reason:[/yellow] {result.explanation}")
+                console.print(f"\n[red]Provider {escape(redact(provider_id))} is not ready[/red]")
+                console.print(f"\n[yellow]Reason:[/yellow] {escape(redact(result.explanation))}")
                 console.print("\n[yellow]Setup Instructions:[/yellow]")
                 console.print(escape(result.help_info.get("setup", "No setup instructions available")))
 
@@ -156,7 +157,7 @@ class UploadProviderCommands:
                 if auth == "None":
                     auth = ""
 
-                details = info.explanation
+                details = escape(redact(info.explanation))
                 if info.help_info.get("setup"):
                     details = f"{details}\n{escape(info.help_info['setup'])}"
 
@@ -238,7 +239,11 @@ class TwatFS:
         except metadata.PackageNotFoundError:
             print("twat-fs (version unknown)")
 
-    @SetParseFns(**{flag: partial(parse_bool, flag) for flag in ("unique", "force", "fragile", "verbose", "no_check")})
+    @SetParseFns(
+        remote_path=str,
+        file_path=str,
+        **{flag: partial(parse_bool, flag) for flag in ("unique", "force", "fragile", "verbose", "no_check")},
+    )
     def upload(
         self,
         file_path: str | Path,
@@ -257,7 +262,7 @@ class TwatFS:
         Args:
             file_path: Path to the file to upload
             provider: Provider(s) to use for upload. Can be a single provider or a list
-            unique: Add timestamp to filename to ensure uniqueness
+            unique: Add a unique suffix on S3 or Dropbox
             force: Overwrite existing files if they exist
             remote_path: Custom remote path/prefix (provider-specific)
             fragile: If True, fail immediately without trying fallback providers
@@ -296,50 +301,22 @@ class TwatFS:
                     flush=True,
                 )
 
-            if no_check:
-                options = UploadOptions(
-                    remote_path=None,
-                    unique=unique,
-                    force=force,
-                    upload_path=remote_path,
-                    fragile=fragile,
-                )
-                return _upload_file(file_path, provider=provider, options=options)
-
-            # default: try providers one-by-one, verify each, fall through on mismatch
-            last_error: str = "no providers attempted"
-            for single in provider_list:
-                try:
-                    single_options = UploadOptions(
-                        remote_path=None,
-                        unique=unique,
-                        force=force,
-                        upload_path=remote_path,
-                        fragile=fragile,
-                    )
-                    url = _upload_file(file_path, provider=[single], options=single_options)
-                except Exception as e:
-                    last_error = f"{single}: upload failed: {e}"
-                    logger.warning(last_error)
-                    if fragile:
-                        break
-                    continue
-                logger.info(f"Verifying download from {url}...")
+            options = UploadOptions(remote_path=remote_path, unique=unique, force=force, fragile=fragile)
+            url = _upload_file(file_path, provider=provider, options=options)
+            if not no_check:
+                logger.info("Verifying download...")
                 try:
                     _verify_download(url, path)
-                except Exception as e:
-                    last_error = f"{single}: {e}"
-                    logger.warning(f"Verification failed for {single}, trying next provider: {e}")
-                    if fragile:
-                        break
-                    continue
-                logger.info(f"Verification OK for {single}: SHA-256 matches")
-                return url
-
-            logger.error(f"Upload with verification failed: {last_error}")
+                except Exception as exc:
+                    raise UnverifiedUploadError(url, exc) from None
+                logger.info("Verification OK: SHA-256 matches")
+            return url
+        except UnverifiedUploadError as exc:
+            print(exc.url)
+            logger.error(redact(exc))
             sys.exit(1)
-        except Exception as e:
-            logger.error(f"Upload failed: {e}")
+        except Exception as exc:
+            logger.error(f"Upload failed: {redact(exc)}")
             sys.exit(1)
 
 

@@ -20,7 +20,7 @@ from twat_fs.upload_providers.simple import BaseProvider
 from twat_fs.upload_providers.provider_types import ExpirationTime, UploadResult
 from twat_fs.upload_providers.core import (
     convert_to_upload_result,
-    RetryableError,
+    redact,
     NonRetryableError,
     async_to_sync,
 )
@@ -69,9 +69,9 @@ class LitterboxProvider(BaseProvider):
         if not isinstance(default_expiration, ExpirationTime):
             try:
                 default_expiration = ExpirationTime(default_expiration)
-            except Exception as e:
-                msg = f"Invalid expiration time: {default_expiration}"
-                raise ValueError(msg) from e
+            except ValueError:
+                msg = f"Invalid expiration time: {redact(default_expiration)}"
+                raise ValueError(msg) from None
         self.default_expiration = default_expiration
 
     @classmethod
@@ -97,7 +97,7 @@ class LitterboxProvider(BaseProvider):
         try:
             expiration = ExpirationTime(str(default_expiration))
         except ValueError:
-            logger.warning(f"Invalid expiration time {default_expiration}, using 24h default")
+            logger.warning(f"Invalid expiration time {redact(default_expiration)}, using 24h default")
             expiration = ExpirationTime.HOURS_24
 
         provider = cls(default_expiration=expiration)
@@ -115,7 +115,6 @@ class LitterboxProvider(BaseProvider):
             str: URL of the uploaded file
 
         Raises:
-            RetryableError: For temporary failures that can be retried
             NonRetryableError: For permanent failures
         """
         expiration_value = expiration or self.default_expiration
@@ -127,39 +126,28 @@ class LitterboxProvider(BaseProvider):
             str(expiration_value.value if isinstance(expiration_value, ExpirationTime) else expiration_value),
         )
 
-        try:
-            # Read file content
-            file_content = file.read()
-            file_name = os.path.basename(file.name)
+        # Read file content
+        file_content = file.read()
+        file_name = os.path.basename(file.name)
 
-            # Create FormData with file content
-            data.add_field(
-                "fileToUpload",
-                file_content,
-                filename=file_name,
-                content_type="application/octet-stream",
-            )
+        # Create FormData with file content
+        data.add_field(
+            "fileToUpload",
+            file_content,
+            filename=file_name,
+            content_type="application/octet-stream",
+        )
 
-            async with aiohttp.ClientSession() as session:
-                try:
-                    async with session.post(LITTERBOX_API_URL, data=data) as response:
-                        # Handle HTTP response status codes
-                        handle_http_response(response, self.provider_name)
-
-                        url_text = await response.text()
-                        if not url_text.startswith("http"):  # Check before cast if needed, or cast then check
-                            msg = f"Invalid response from server: {url_text}"
-                            raise NonRetryableError(msg, self.provider_name)
-                        return url_text
-                except aiohttp.ClientError as e:
-                    msg = f"Upload failed: {e}"
-                    raise RetryableError(msg, self.provider_name) from e
-
-        except (RetryableError, NonRetryableError):
-            raise
-        except Exception as e:
-            msg = f"Upload failed: {e}"
-            raise RetryableError(msg, self.provider_name) from e
+        async with (
+            aiohttp.ClientSession() as session,
+            session.post(LITTERBOX_API_URL, data=data, allow_redirects=False) as response,
+        ):
+            handle_http_response(response, self.provider_name)
+            url_text = (await response.text()).strip()
+            if not url_text.startswith(("http://", "https://")):
+                msg = "Invalid response from Litterbox"
+                raise NonRetryableError(msg, self.provider_name)
+            return url_text
 
     def _do_upload(self, file: BinaryIO, expiration: ExpirationTime | str | None = None) -> str:
         """
@@ -173,103 +161,22 @@ class LitterboxProvider(BaseProvider):
             str: URL of the uploaded file
 
         Raises:
-            RetryableError: For temporary failures that can be retried
             NonRetryableError: For permanent failures
         """
         return async_to_sync(self._do_upload_async)(file, expiration)
 
-    def upload_file_impl(self, file: BinaryIO) -> UploadResult:
-        """
-        Implement the actual file upload logic.
-
-        Args:
-            file: Open file handle to upload
-
-        Returns:
-            UploadResult: Upload result with URL and metadata
-
-        Raises:
-            RetryableError: For temporary failures that can be retried
-            NonRetryableError: For permanent failures
-        """
-        try:
-            url = self._do_upload(file)
-            log_upload_attempt(self.provider_name, file.name, success=True)
-
-            return convert_to_upload_result(
-                url,
-                metadata={
-                    "provider": self.provider_name,
-                    "expiration": self.default_expiration.value,
-                    "success": True,
-                },
-            )
-        except Exception as e:
-            log_upload_attempt(self.provider_name, file.name, success=False, error=e)
-            raise
-
-    def upload_file(
-        self,
-        local_path: str | Path,
-        remote_path: str | Path | None = None,
-        *,
-        unique: bool = False,
-        force: bool = False,
-        upload_path: str | None = None,
-        expiration: ExpirationTime | str | None = None,
-        **kwargs: Any,
-    ) -> UploadResult:
-        """
-        Upload a file to litterbox.catbox.moe.
-
-        Args:
-            local_path: Path to the file to upload
-            remote_path: Ignored for this provider
-            unique: Ignored for this provider
-            force: Ignored for this provider
-            upload_path: Ignored for this provider
-            expiration: Expiration time for the upload
-            **kwargs: Additional provider-specific arguments
-
-        Returns:
-            UploadResult: Upload result with URL and metadata
-
-        Raises:
-            FileNotFoundError: If the file doesn't exist
-            RetryableError: For temporary failures that can be retried
-            NonRetryableError: For permanent failures
-        """
-        path = Path(local_path)
-        self._validate_file(path)
-
-        with self._open_file(path) as file:
-            if expiration:
-                # If expiration is provided, use _do_upload directly
-                try:
-                    url = self._do_upload(file, expiration)
-                    log_upload_attempt(self.provider_name, file.name, success=True)
-
-                    return convert_to_upload_result(
-                        url,
-                        metadata={
-                            "provider": self.provider_name,
-                            "expiration": str(expiration),
-                            "success": True,
-                        },
-                    )
-                except Exception as e:
-                    log_upload_attempt(self.provider_name, file.name, success=False, error=e)
-                    raise
-            else:
-                # Otherwise use the standard implementation
-                return super().upload_file(
-                    local_path,
-                    remote_path,
-                    unique=unique,
-                    force=force,
-                    upload_path=upload_path,
-                    **kwargs,
-                )
+    def upload_file_impl(self, file: BinaryIO, expiration: ExpirationTime | str | None = None) -> UploadResult:
+        """Use the shared submission path even when an expiration is supplied."""
+        url = self._do_upload(file, expiration)
+        log_upload_attempt(self.provider_name, file.name, success=True)
+        return convert_to_upload_result(
+            url,
+            metadata={
+                "provider": self.provider_name,
+                "expiration": str(expiration or self.default_expiration),
+                "success": True,
+            },
+        )
 
 
 # Module-level functions that delegate to the LitterboxProvider class
@@ -297,9 +204,9 @@ def upload_file(
 
     Args:
         local_path: Path to the file to upload
-        remote_path: Ignored for this provider
-        unique: Ignored for this provider
-        force: Ignored for this provider
+        remote_path: Unsupported by this provider
+        unique: Unsupported by this provider
+        force: Unsupported by this provider
         upload_path: Ignored for this provider
         expiration: Expiration time for the upload
 
@@ -308,7 +215,6 @@ def upload_file(
 
     Raises:
         FileNotFoundError: If the file doesn't exist
-        RetryableError: For temporary failures that can be retried
         NonRetryableError: For permanent failures
         ValueError: If provider initialization fails
     """

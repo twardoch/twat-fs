@@ -78,17 +78,15 @@ class ProviderSetupResult(NamedTuple):
 
 
 # Test data
-TEST_FILE = Path(__file__).parent / "data" / "test.txt"
 TEST_URL = "https://example.com/test.txt"
 
 
 @pytest.fixture
-def test_file(tmp_path: Path) -> Generator[Path, None, None]:
+def test_file(tmp_path: Path) -> Path:
     """Create a temporary test file."""
     file_path = tmp_path / "test.txt"
     file_path.write_text("test content")
-    yield file_path
-    file_path.unlink()
+    return file_path
 
 
 @pytest.fixture
@@ -348,13 +346,14 @@ class TestUploadFile:
         mock_s3_provider: MagicMock,
         mock_dropbox_provider: MagicMock,
     ) -> None:
-        """Test fallback to next provider on upload failure."""
+        """An unclassified failure cannot establish whether the file was accepted."""
         mock_s3_provider.upload_file.side_effect = Exception("Upload failed")
 
-        assert upload_file(test_file, provider=["s3", "dropbox"]) == TEST_URL
+        with pytest.raises(NonRetryableError, match="outcome unknown"):
+            upload_file(test_file, provider=["s3", "dropbox"])
 
-        for client in (mock_s3_provider, mock_dropbox_provider):
-            client.upload_file.assert_called_once_with(test_file, None, unique=False, force=False, upload_path=None)
+        mock_s3_provider.upload_file.assert_called_once()
+        mock_dropbox_provider.upload_file.assert_not_called()
 
     def test_all_providers_fail(self, test_file: Path) -> None:
         """Test error when all providers fail."""
@@ -631,23 +630,14 @@ def test_circular_fallback(
     mock_dropbox_provider: MagicMock,
     mock_catbox_provider: MagicMock,
 ) -> None:
-    """Test circular fallback between providers."""
-    # Only the last provider reports a temporary error.
-    mock_s3_provider.upload_file.side_effect = NonRetryableError("S3 failed", "s3")
-    mock_dropbox_provider.upload_file.side_effect = NonRetryableError("Dropbox failed", "dropbox")
-    mock_catbox_provider.upload_file.side_effect = [
-        RetryableError("Catbox failed first", "catbox"),  # First try fails
-        "https://catbox.moe/success.txt",  # Second try succeeds
-    ]
-
-    with patch("twat_fs.upload.PROVIDERS_PREFERENCE", ["s3", "dropbox", "catbox"]), patch("time.sleep"):
-        url = upload_file(test_file)
-    assert url == "https://catbox.moe/success.txt"
-
-    # Verify the circular fallback order
-    assert mock_s3_provider.upload_file.call_count == 1
-    assert mock_dropbox_provider.upload_file.call_count == 1
-    assert mock_catbox_provider.upload_file.call_count == 2
+    """Each unreachable provider gets one attempt in preference order."""
+    mock_s3_provider.upload_file.side_effect = ConnectionRefusedError()
+    mock_dropbox_provider.upload_file.side_effect = ConnectionRefusedError()
+    mock_catbox_provider.upload_file.return_value = TEST_URL
+    with patch("twat_fs.upload.PROVIDERS_PREFERENCE", ["s3", "dropbox", "catbox"]):
+        assert upload_file(test_file) == TEST_URL
+    for client in (mock_s3_provider, mock_dropbox_provider, mock_catbox_provider):
+        client.upload_file.assert_called_once()
 
 
 @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
@@ -677,21 +667,11 @@ def test_custom_provider_list_circular_fallback(
     mock_dropbox_provider: MagicMock,
     mock_catbox_provider: MagicMock,
 ) -> None:
-    """Test circular fallback with custom provider list."""
-    # Make providers fail in sequence
-    mock_catbox_provider.upload_file.side_effect = NonRetryableError("Catbox failed", "catbox")
-    mock_s3_provider.upload_file.side_effect = NonRetryableError("S3 failed", "s3")
-    mock_dropbox_provider.upload_file.side_effect = [
-        RetryableError("Dropbox failed first", "dropbox"),  # First try fails
-        "https://dropbox.com/success.txt",  # Second try succeeds
-    ]
-
-    # Try upload with custom provider list: ["catbox", "s3", "dropbox"]
-    with patch("time.sleep"):
-        url = upload_file(test_file, provider=["catbox", "s3", "dropbox"])
-    assert url == "https://dropbox.com/success.txt"
-
-    # Verify the circular fallback order
-    assert mock_catbox_provider.upload_file.call_count == 1
-    assert mock_s3_provider.upload_file.call_count == 1
-    assert mock_dropbox_provider.upload_file.call_count == 2
+    """A retryable label alone does not permit another submission."""
+    mock_catbox_provider.upload_file.side_effect = ConnectionRefusedError()
+    mock_s3_provider.upload_file.side_effect = RetryableError("lost response", "s3")
+    with pytest.raises(NonRetryableError, match="lost response"):
+        upload_file(test_file, provider=["catbox", "s3", "dropbox"])
+    mock_catbox_provider.upload_file.assert_called_once()
+    mock_s3_provider.upload_file.assert_called_once()
+    mock_dropbox_provider.upload_file.assert_not_called()

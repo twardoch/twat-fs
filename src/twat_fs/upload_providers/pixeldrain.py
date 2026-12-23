@@ -7,15 +7,11 @@ A simple provider that uploads files to pixeldrain.com.
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 from typing import BinaryIO, cast, ClassVar
 
 import requests
 
-from twat_fs.upload_providers.core import (
-    RetryableError,
-)
 from twat_fs.upload_providers.protocols import ProviderClient
 from twat_fs.upload_providers.provider_types import UploadResult
 from twat_fs.upload_providers.utils import (
@@ -54,50 +50,22 @@ class PixeldrainProvider(BaseProvider):
     def _process_response(self, response: requests.Response) -> str:
         """Process the HTTP response from Pixeldrain."""
         handle_http_response(response, self.provider_name)
-        try:
-            data = response.json()
-        except ValueError as e:
-            msg = f"Invalid JSON response: {e}"
-            raise ValueError(msg) from e
-        if not data or "id" not in data:
-            msg = f"Invalid response from pixeldrain: {data}"
+        data = response.json()
+        if not data or not data.get("id"):
+            msg = "Missing file ID in Pixeldrain response"
             raise ValueError(msg)
         return f"https://pixeldrain.com/u/{data['id']}"
 
-    def _upload_with_retry(self, file: BinaryIO) -> str:
-        """Upload a file with retry mechanism using PUT method."""
-        max_retries = 3
-        retry_delay = 2.0
-        last_error = None
-        for attempt in range(max_retries):
-            try:
-                file.seek(0)
-                filename = Path(file.name).name
-                file_content = file.read()
-                response = requests.put(
-                    f"{self.upload_url}{filename}",
-                    data=file_content,
-                    headers={
-                        "Content-Type": "application/octet-stream",
-                        "User-Agent": "twat-fs/1.0",
-                    },
-                    timeout=60,
-                )
-                return self._process_response(response)
-            except (RetryableError, ValueError, requests.RequestException) as e:
-                last_error = e
-                if attempt < max_retries - 1:
-                    delay = min(retry_delay * (2**attempt), 30.0)
-                    time.sleep(delay)
-                else:
-                    if isinstance(e, RetryableError | requests.RequestException):
-                        msg = f"Upload failed after {max_retries} attempts: {e}"
-                        raise ValueError(msg) from e
-                    raise
-        if last_error is None:
-            msg = f"Upload failed after {max_retries} attempts"
-            raise ValueError(msg)
-        raise ValueError(str(last_error)) from last_error
+    def _do_upload(self, file: BinaryIO) -> str:
+        """Submit one PUT. A missing response cannot establish whether the file was stored."""
+        response = requests.put(
+            f"{self.upload_url}{Path(file.name).name}",
+            data=file,
+            headers={"Content-Type": "application/octet-stream", "User-Agent": "twat-fs/1.0"},
+            timeout=60,
+            allow_redirects=False,
+        )
+        return self._process_response(response)
 
     def upload_file_impl(self, file: BinaryIO) -> UploadResult:
         """
@@ -109,43 +77,23 @@ class PixeldrainProvider(BaseProvider):
         Returns:
             UploadResult containing the URL and status
         """
-        try:
-            # Upload the file with retry mechanism
-            url = self._upload_with_retry(file)
+        url = self._do_upload(file)
 
-            # Log success
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=True,
-            )
+        # Log success
+        log_upload_attempt(
+            provider_name=self.provider_name,
+            file_path=file.name,
+            success=True,
+        )
 
-            return UploadResult(
-                url=url,
-                metadata={
-                    "provider": self.provider_name,
-                    "success": True,
-                    "raw_response": {"id": url.split("/")[-1]},
-                },
-            )
-
-        except Exception as e:
-            # Log failure
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=False,
-                error=e,
-            )
-
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": self.provider_name,
-                    "success": False,
-                    "error": str(e),
-                },
-            )
+        return UploadResult(
+            url=url,
+            metadata={
+                "provider": self.provider_name,
+                "success": True,
+                "raw_response": {"id": url.split("/")[-1]},
+            },
+        )
 
     @classmethod
     def get_credentials(cls) -> None:

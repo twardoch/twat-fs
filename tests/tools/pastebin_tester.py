@@ -5,10 +5,12 @@ Test anonymous file-upload services with a real file, verify round-trip
 integrity, collect stats, and update fileshare.toml with findings.
 
 Usage:
-    python3 pastebin_tester.py [--file test.zip] [--toml fileshare.toml]
+    python3 pastebin_tester.py [--file test.zip] [--toml fileshare.toml] [--overwrite]
 """
 
 import hashlib
+import os
+from tempfile import NamedTemporaryFile
 import re
 import sys
 import time
@@ -564,8 +566,10 @@ def update_toml(toml_path: Path, results: list[TestResult], expected_md5: str) -
                 svc["status"] = "partial"
 
     # Write back — use tomli_w for clean output
-    with open(toml_path, "wb") as f:
+    with NamedTemporaryFile(dir=toml_path.parent, delete_on_close=False) as f:
         tomli_w.dump(data, f)
+        f.close()
+        os.replace(f.name, toml_path)
 
     print(f"  Updated {toml_path} with test results.\n")
 
@@ -581,6 +585,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Test anonymous file-upload services")
     parser.add_argument("--file", default="test.zip", help="File to upload (default: test.zip)")
     parser.add_argument("--toml", default="fileshare.toml", help="TOML file to update (default: fileshare.toml)")
+    parser.add_argument(
+        "--overwrite",
+        nargs="?",
+        const="true",
+        default="false",
+        type=str.lower,
+        choices=("true", "false"),
+        help="Allow replacing the service registry with updated results",
+    )
     args = parser.parse_args()
 
     # Resolve paths relative to script directory
@@ -595,6 +608,12 @@ def main() -> None:
     if not filepath.exists():
         print(f"ERROR: File not found: {filepath}", file=sys.stderr)
         sys.exit(1)
+
+    if toml_path.exists():
+        if os.path.samefile(filepath, toml_path):
+            parser.error("--file and --toml refer to the same file")
+        if args.overwrite != "true":
+            parser.error("updating an existing registry requires --overwrite")
 
     expected_md5 = file_md5(filepath)
     print(f"\nFile: {filepath} ({filepath.stat().st_size} bytes)")
@@ -632,7 +651,9 @@ def main() -> None:
 
     print_report(results, filepath, expected_md5)
 
-    if toml_path.exists():
+    if toml_path.exists() and args.overwrite == "true":
+        if os.path.samefile(filepath, toml_path):
+            parser.error("--file and --toml refer to the same file")
         update_toml(toml_path, results, expected_md5)
     else:
         print(f"  TOML file not found at {toml_path}; skipping update.\n")

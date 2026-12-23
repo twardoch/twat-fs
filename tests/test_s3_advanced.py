@@ -3,12 +3,13 @@
 
 """
 Advanced tests for S3 provider functionality.
-Tests AWS credential providers, S3 configurations, and multipart uploads.
+Tests AWS credential providers, S3 configurations, and single-request uploads.
 """
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 import pytest
 from twat_fs.upload_providers.core import NonRetryableError
 from typing import Any  # Removed Union, ModuleType not needed if s3 is Any
@@ -81,10 +82,6 @@ TEST_BUCKET = "test-bucket"
 TEST_ACCESS_KEY = "test_key"
 TEST_SECRET_KEY = "test_secret"  # noqa: S105 - This is dummy data for testing
 
-# Test data
-TEST_DIR = Path(__file__).parent / "data"
-TEST_FILE = TEST_DIR / "test.txt"
-
 
 @pytest.mark.skipif(not HAS_BOTOCORE or not HAS_S3, reason="Botocore or S3 dependencies not installed")
 class TestAwsCredentialProviders:
@@ -101,7 +98,7 @@ class TestAwsCredentialProviders:
             provider = s3.get_provider()
             assert provider is not None
             client.assert_called_once_with(
-                "s3", aws_access_key_id=TEST_ACCESS_KEY, aws_secret_access_key=TEST_SECRET_KEY
+                "s3", aws_access_key_id=TEST_ACCESS_KEY, aws_secret_access_key=TEST_SECRET_KEY, config=ANY
             )
             client.return_value.list_buckets.assert_called_once_with()
 
@@ -172,6 +169,7 @@ class TestAwsCredentialProviders:
                 aws_access_key_id="test_key",
                 aws_secret_access_key=TEST_SECRET_KEY,
                 aws_session_token=token,
+                config=ANY,
             )
 
     def test_role_with_web_identity_uses_sdk_credentials(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -180,7 +178,19 @@ class TestAwsCredentialProviders:
         monkeypatch.setenv("AWS_WEB_IDENTITY_TOKEN_FILE", "identity.jwt")
         with patch("boto3.client") as client:
             assert s3.get_provider() is not None
-            client.assert_called_once_with("s3")
+            client.assert_called_once_with("s3", config=ANY)
+
+    def test_static_keys_take_precedence_over_web_identity(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("AWS_S3_BUCKET", TEST_BUCKET)
+        monkeypatch.setenv("AWS_ROLE_ARN", "arn:aws:iam::123456789012:role/test-role")
+        monkeypatch.setenv("AWS_WEB_IDENTITY_TOKEN_FILE", "identity.jwt")
+        monkeypatch.setenv("AWS_ACCESS_KEY_ID", TEST_ACCESS_KEY)
+        monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", TEST_SECRET_KEY)
+        with patch("boto3.client") as client:
+            assert s3.get_provider() is not None
+            client.assert_called_once_with(
+                "s3", aws_access_key_id=TEST_ACCESS_KEY, aws_secret_access_key=TEST_SECRET_KEY, config=ANY
+            )
 
 
 @pytest.mark.skipif(not HAS_S3 or not HAS_BOTOCORE, reason="S3 dependencies not installed")
@@ -205,6 +215,7 @@ class TestS3Configurations:
             mock_client.assert_called_with(
                 "s3",
                 endpoint_url="https://custom-s3.example.com",
+                config=ANY,
             )
 
     def test_path_style_endpoint(self, monkeypatch):
@@ -231,6 +242,7 @@ class TestS3Configurations:
             config = kwargs["config"]
             assert hasattr(config, "s3")
             assert config.s3 == {"addressing_style": "path"}
+            assert config.retries["total_max_attempts"] == 1
 
     def test_custom_region_endpoint(self, monkeypatch):
         """Test using a custom region endpoint."""
@@ -246,12 +258,30 @@ class TestS3Configurations:
             # s3.get_provider() should use the env vars set for credentials
             provider = s3.get_provider()
             assert provider is not None
-            mock_client.assert_called_with("s3", region_name="eu-central-1")
+            mock_client.assert_called_with("s3", region_name="eu-central-1", config=ANY)
+
+    def test_endpoint_error_is_redacted(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("AWS_S3_BUCKET", TEST_BUCKET)
+        logs: list[str] = []
+        sink = s3.logger.add(logs.append, format="{message}")
+        try:
+            with patch("boto3.client") as client:
+                client.side_effect = ValueError("Invalid endpoint https://name:private@bad host")
+                with pytest.raises(NonRetryableError) as error:
+                    s3.S3Provider(s3.get_credentials())
+                assert "private" not in str(error.value)
+                assert s3.get_provider() is None
+                client.side_effect = None
+                client.return_value.list_buckets.side_effect = ValueError("Authorization: Bearer private")
+                assert s3.get_provider() is None
+            assert "private" not in "".join(logs)
+        finally:
+            s3.logger.remove(sink)
 
 
 @pytest.mark.skipif(not HAS_S3 or not HAS_BOTOCORE, reason="S3 dependencies not installed")
-class TestS3MultipartUploads:
-    """Test multipart uploads to S3."""
+class TestS3Uploads:
+    """Exercise the create-only PUT and explicit overwrite paths."""
 
     @pytest.fixture
     def large_file(self, tmp_path):
@@ -262,56 +292,81 @@ class TestS3MultipartUploads:
             f.write(os.urandom(size))
         return file_path
 
-    def test_multipart_upload(self, large_file, monkeypatch):
-        """Test multipart upload of a large file."""
-        # Set up environment variables
-        monkeypatch.setenv("AWS_S3_BUCKET", "test-bucket")
-        monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test_key")
-        monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test_secret")
+    @pytest.fixture
+    def client(self, monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+        monkeypatch.setenv("AWS_S3_BUCKET", TEST_BUCKET)
+        with patch("boto3.client") as client:
+            yield client.return_value
 
-        # Create a mock S3 client
-        mock_s3 = MagicMock()
-        mock_s3.list_buckets.return_value = {"Buckets": []}
-        mock_s3.upload_fileobj.return_value = None  # Successful upload returns None
+    def test_large_upload(self, large_file: Path, client: MagicMock) -> None:
+        result = s3.upload_file(large_file)
+        assert result.url == f"https://s3.us-east-1.amazonaws.com/{TEST_BUCKET}/{large_file.name}"
+        client.put_object.assert_called_once_with(Bucket=TEST_BUCKET, Key=large_file.name, Body=ANY, IfNoneMatch="*")
+        assert client.put_object.call_args.kwargs["Body"].name == str(large_file)
 
-        # Mock both boto3 module and client
-        with patch("twat_fs.upload_providers.s3.boto3.client", return_value=mock_s3):
-            result = s3.upload_file(large_file)  # Returns UploadResult
+    @pytest.mark.parametrize("code", ["InternalError", "PreconditionFailed", "NotImplemented"])
+    def test_large_upload_failure(self, large_file: Path, client: MagicMock, code: str) -> None:
+        client.put_object.side_effect = ClientError({"Error": {"Code": code}}, "PutObject")
+        with pytest.raises(NonRetryableError, match=code) as error:
+            s3.upload_file(large_file)
+        if code == "NotImplemented":
+            assert "force" in str(error.value)
+        client.put_object.assert_called_once_with(Bucket=TEST_BUCKET, Key=large_file.name, Body=ANY, IfNoneMatch="*")
+        client.upload_fileobj.assert_not_called()
 
-            # Verify the URL format
-            assert result.url.startswith("https://s3.us-east-1.amazonaws.com/test-bucket/")
-            assert result.url.endswith(large_file.name)
+    def test_timeout_stops_after_first_write(self, tmp_path: Path, client: MagicMock) -> None:
+        path = tmp_path / "test.txt"
+        path.touch()
+        client.put_object.side_effect = TimeoutError("Timeout after commit")
+        with pytest.raises(NonRetryableError, match="Timeout after commit"):
+            s3.upload_file(path)
+        client.put_object.assert_called_once()
 
-            # Verify the upload was called correctly
-            assert mock_s3.upload_fileobj.call_count == 1
-            args, _kwargs = mock_s3.upload_fileobj.call_args
-            assert len(args) == 3  # Should have file object, bucket, and key
-            assert args[1] == "test-bucket"  # Check bucket name
-            assert hasattr(args[0], "read")  # Check if it's a file-like object
+    @pytest.mark.parametrize(("remote_path", "key"), [("folder/", "folder/test.txt"), ("docs/a b.md", "docs/a b.md")])
+    def test_force_uses_requested_key(self, tmp_path: Path, client: MagicMock, remote_path: str, key: str) -> None:
+        path = tmp_path / "test.txt"
+        path.touch()
+        result = s3.upload_file(path, remote_path, force=True)
+        client.put_object.assert_called_once_with(Bucket=TEST_BUCKET, Key=key, Body=ANY)
+        assert result.url.endswith("/" + key.replace(" ", "%20"))
 
-    def test_multipart_upload_failure(self, large_file, monkeypatch):
-        """Test handling of multipart upload failure."""
-        # Set up environment variables
-        monkeypatch.setenv("AWS_S3_BUCKET", "test-bucket")
-        monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test_key")
-        monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test_secret")
+    def test_unique_keeps_prefix_and_extension(self, tmp_path: Path, client: MagicMock) -> None:
+        path = tmp_path / "test.txt"
+        path.touch()
+        result = s3.upload_file(path, "docs/name.md", unique=True)
+        key = result.metadata["key"]
+        assert key.startswith("docs/name-") and key.endswith(".md")
+        assert result.url.endswith("/" + key)
+        client.put_object.assert_called_once_with(Bucket=TEST_BUCKET, Key=key, Body=ANY, IfNoneMatch="*")
 
-        # Create a mock S3 client that fails on upload
-        mock_s3 = MagicMock()
-        mock_s3.list_buckets.return_value = {"Buckets": []}
-        mock_s3.upload_fileobj.side_effect = ClientError(
-            {"Error": {"Code": "InternalError", "Message": "Internal error"}},
-            "UploadFileObj",
+    async def test_async_upload_uses_requested_key(self, tmp_path: Path, client: MagicMock) -> None:
+        path = tmp_path / "test.txt"
+        path.touch()
+        provider = s3.get_provider()
+        result = await provider.async_upload_file(path, remote_path="docs/name.md")
+        client.put_object.assert_called_once_with(Bucket=TEST_BUCKET, Key="docs/name.md", Body=ANY, IfNoneMatch="*")
+        assert result.url.endswith("/docs/name.md")
+
+    def test_region_redirect_never_resends_put(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        from botocore.awsrequest import AWSResponse
+
+        monkeypatch.setenv("AWS_CONFIG_FILE", os.devnull)
+        monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", os.devnull)
+        monkeypatch.setattr(s3.boto3, "DEFAULT_SESSION", None)
+        provider = s3.S3Provider(
+            {
+                "AWS_S3_BUCKET": TEST_BUCKET,
+                "AWS_ACCESS_KEY_ID": TEST_ACCESS_KEY,
+                "AWS_SECRET_ACCESS_KEY": TEST_SECRET_KEY,
+                "AWS_DEFAULT_REGION": "us-east-1",
+            }
         )
-
-        # Mock both boto3 module and client
-        with patch("twat_fs.upload_providers.s3.boto3.client", return_value=mock_s3):
-            with pytest.raises(NonRetryableError, match=r"Upload failed: .*InternalError"):
-                s3.upload_file(large_file)
-
-            # Verify the upload was attempted
-            assert mock_s3.upload_fileobj.call_count == 1
-            args, _kwargs = mock_s3.upload_fileobj.call_args
-            assert len(args) == 3  # Should have file object, bucket, and key
-            assert args[1] == "test-bucket"  # Check bucket name
-            assert hasattr(args[0], "read")  # Check if it's a file-like object
+        path = tmp_path / "input.txt"
+        path.write_text("test")
+        redirect = AWSResponse("https://example.invalid", 307, {"x-amz-bucket-region": "eu-west-1"}, MagicMock())
+        with (
+            patch("botocore.httpsession.URLLib3Session.send", return_value=redirect) as send,
+            pytest.raises(NonRetryableError),
+        ):
+            provider.upload_file(path)
+        send.assert_called_once()

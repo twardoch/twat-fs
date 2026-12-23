@@ -12,7 +12,7 @@ from typing import cast, TYPE_CHECKING
 
 from loguru import logger
 
-from twat_fs.upload_providers.core import ucache
+from twat_fs.upload_providers.core import redact, ucache
 
 
 from twat_fs.upload_providers.protocols import Provider, ProviderClient, ProviderHelp
@@ -64,7 +64,7 @@ class ProviderFactory:
                 if "No module named" in str(e):
                     logger.debug(f"Provider module {provider_name} not found")
                 else:
-                    logger.warning(f"Error importing provider {provider_name}: {e}")
+                    logger.warning(f"Error importing provider {provider_name}: {redact(e)}")
                 return None
 
             # Verify the module implements the Provider protocol
@@ -83,7 +83,7 @@ class ProviderFactory:
             return cast(Provider, module)
 
         except Exception as e:
-            logger.error(f"Unexpected error loading provider {provider_name}: {e}")
+            logger.error(f"Unexpected error loading provider {provider_name}: {redact(e)}")
             return None
 
     @staticmethod
@@ -118,7 +118,7 @@ class ProviderFactory:
             return getattr(module, "PROVIDER_HELP", None)
 
         except Exception as e:
-            logger.error(f"Error getting help for provider {provider_name}: {e}")
+            logger.error(f"Error getting help for provider {provider_name}: {redact(e)}")
             return None
 
     @staticmethod
@@ -151,7 +151,7 @@ class ProviderFactory:
             return provider
 
         except Exception as e:
-            logger.error(f"Error creating provider {provider_name}: {e}")
+            logger.error(f"Error creating provider {provider_name}: {redact(e)}")
             return None
 
     @staticmethod

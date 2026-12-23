@@ -87,6 +87,7 @@ class TmpfilesorgProvider(BaseProvider):
         response = requests.post(
             self.upload_url,
             files=files,
+            allow_redirects=False,
             timeout=30,
             headers={"User-Agent": "twat-fs/1.0"},
         )
@@ -99,13 +100,13 @@ class TmpfilesorgProvider(BaseProvider):
             data = response.json()
         except ValueError as e:
             msg = f"Invalid JSON response: {e}"
-            raise NonRetryableError(msg, self.provider_name) from e
+            raise NonRetryableError(msg, self.provider_name) from None
 
         try:
             upload_url = data["data"]["url"]
-        except (KeyError, TypeError) as e:
+        except (KeyError, TypeError):
             msg = f"Unexpected response structure: {data}"
-            raise NonRetryableError(msg, self.provider_name) from e
+            raise NonRetryableError(msg, self.provider_name) from None
 
         if not upload_url or not isinstance(upload_url, str):
             msg = f"Invalid URL in response: {upload_url}"
@@ -124,42 +125,23 @@ class TmpfilesorgProvider(BaseProvider):
         Returns:
             UploadResult containing the URL and status
         """
-        try:
-            url = self._do_upload(file)
+        url = self._do_upload(file)
 
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=True,
-            )
+        log_upload_attempt(
+            provider_name=self.provider_name,
+            file_path=file.name,
+            success=True,
+        )
 
-            return UploadResult(
-                url=url,
-                metadata={
-                    "provider": self.provider_name,
-                    "success": True,
-                    "raw_url": url,
-                    "expires_minutes": 60,
-                },
-            )
-        except NonRetryableError:
-            raise
-        except Exception as e:
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=False,
-                error=e,
-            )
-
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": self.provider_name,
-                    "success": False,
-                    "error": str(e),
-                },
-            )
+        return UploadResult(
+            url=url,
+            metadata={
+                "provider": self.provider_name,
+                "success": True,
+                "raw_url": url,
+                "expires_minutes": 60,
+            },
+        )
 
     @classmethod
     def get_credentials(cls) -> None:
@@ -198,9 +180,9 @@ def upload_file(
 
     Args:
         local_path: Path to the file to upload
-        remote_path: Optional remote path (ignored for simple providers)
-        unique: Ignored for this provider
-        force: Ignored for this provider
+        remote_path: Unsupported by this provider
+        unique: Unsupported by this provider
+        force: Unsupported by this provider
         upload_path: Ignored for this provider
 
     Returns:

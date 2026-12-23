@@ -6,6 +6,7 @@ Base provider implementation with common functionality.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
@@ -24,8 +25,11 @@ from collections.abc import Callable  # For explicit type hint
 from twat_fs.upload_providers.protocols import ProviderHelp, Provider, ProviderClient
 from twat_fs.upload_providers.core import (
     UploadError,
+    UnverifiedUploadError,
+    NonRetryableError,
+    BeforeSubmissionError,
+    connection_not_established,
     convert_to_upload_result,
-    with_url_validation,
     with_timing,
 )
 from twat_fs.upload_providers.async_utils import to_sync
@@ -33,6 +37,19 @@ from twat_fs.upload_providers.async_utils import to_sync
 if TYPE_CHECKING:
     from twat_fs.upload_providers.provider_types import UploadResult
     from collections.abc import Generator
+
+
+def reject_destination_options(provider_name: str, remote_path: str | Path | None, unique: bool, force: bool) -> None:
+    """Reject unsupported destination requests before contacting a provider."""
+    if remote_path is not None and (not isinstance(remote_path, str | Path) or not str(remote_path)):
+        msg = "remote_path must be a non-empty path"
+        raise ValueError(msg)
+    if provider_name in ("s3", "dropbox"):
+        return
+    requested = {"remote_path": remote_path is not None, "unique": unique, "force": force}
+    if unsupported := [key for key, enabled in requested.items() if enabled]:
+        msg = f"{provider_name} does not support {', '.join(unsupported)}"
+        raise ValueError(msg)
 
 
 @runtime_checkable
@@ -82,14 +99,13 @@ class BaseProvider(ABC, Provider):
     ) -> UploadResult:
         """
         Upload a file and return its URL.
-        Implements the ProviderClient interface by wrapping the async upload_file method.
 
         Args:
             local_path: Path to the file to upload
-            remote_path: Optional remote path to use (ignored for simple providers)
-            unique: If True, ensures unique filename (ignored for simple providers)
-            force: If True, overwrites existing file (ignored for simple providers)
-            upload_path: Custom upload path (ignored for simple providers)
+            remote_path: Optional remote path to use (unsupported by simple providers)
+            unique: If True, ensures unique filename (unsupported by simple providers)
+            force: If True, overwrites existing file (unsupported by simple providers)
+            upload_path: Custom upload path (unsupported by simple providers)
             **kwargs: Additional keyword arguments
 
         Returns:
@@ -101,17 +117,34 @@ class BaseProvider(ABC, Provider):
             PermissionError: If the file can't be read
             UploadError: If the upload fails
         """
+        reject_destination_options(self.provider_name, remote_path, unique, force)
         path = Path(local_path)
         self._validate_file(path)
 
+        if self.provider_name in ("s3", "dropbox"):
+            kwargs.update(remote_path=remote_path, unique=unique, force=force)
+        if self.provider_name == "dropbox":
+            kwargs["upload_path"] = upload_path
+
         with self._open_file(path) as file:
-            result = self.upload_file_impl(file)
+            try:
+                result = self.upload_file_impl(file, **kwargs)
+            except UnverifiedUploadError:
+                raise
+            except Exception as exc:
+                if connection_not_established(exc):
+                    raise BeforeSubmissionError(str(exc), self.provider_name) from None
+                if isinstance(exc, UploadError) and self.provider_name in ("s3", "dropbox"):
+                    raise
+                msg = f"Upload failed: {exc}"
+                raise NonRetryableError(msg, self.provider_name) from None
             if not result.metadata.get("success", True):
                 msg = f"Upload failed: {result.metadata.get('error', 'Unknown error')}"
+                if result.url:
+                    raise UnverifiedUploadError(result.url, msg, self.provider_name)
                 raise UploadError(msg, provider=self.provider_name)
             return convert_to_upload_result(result.url, provider=self.provider_name, metadata=result.metadata)
 
-    @with_url_validation
     @with_timing
     async def async_upload_file(  # type: ignore[override]
         self,
@@ -139,22 +172,10 @@ class BaseProvider(ABC, Provider):
 
         Raises:
             FileNotFoundError: If the file doesn't exist
-            RetryableError: For temporary failures that can be retried
             NonRetryableError: For permanent failures
         """
-        # Validate file exists
-        path = Path(str(file_path))
-        if not path.exists():
-            msg = f"File not found: {path}"
-            raise FileNotFoundError(msg)
-
-        # Return a simple URL
-        return convert_to_upload_result(
-            f"file://{path.absolute()}",
-            metadata={
-                "provider": self.provider_name,
-                "local_path": str(path),
-            },
+        return await asyncio.to_thread(
+            self.upload_file, file_path, remote_path, unique=unique, force=force, upload_path=upload_path, **kwargs
         )
 
     @contextmanager
@@ -181,7 +202,7 @@ class BaseProvider(ABC, Provider):
             raise PermissionError(msg)
 
     @abstractmethod
-    def upload_file_impl(self, file: BinaryIO) -> UploadResult:
+    def upload_file_impl(self, file: BinaryIO, **kwargs: Any) -> UploadResult:
         """
         Implement the actual file upload logic.
         This method should be implemented by concrete provider classes.
@@ -202,6 +223,12 @@ class AsyncBaseProvider(BaseProvider):
     This class provides a standard implementation of the sync upload_file method
     that calls the async version using the to_sync utility.
     """
+
+    @abstractmethod
+    async def async_upload_file(
+        self, file_path: str | Path, remote_path: str | Path | None = None, **kwargs: Any
+    ) -> UploadResult:
+        """Async providers implement the submission instead of delegating back to upload_file."""
 
     def upload_file(
         self,
@@ -229,8 +256,7 @@ class AsyncBaseProvider(BaseProvider):
         Returns:
             UploadResult: Upload result with URL and metadata
         """
-        # Use the to_sync utility to convert the async method to sync
-        # self.async_upload_file is BaseProvider.async_upload_file which now expects non-underscored args
+        reject_destination_options(self.provider_name, remote_path, unique, force)
         sync_upload: Callable[..., UploadResult] = to_sync(self.async_upload_file)  # type: ignore[arg-type]
         return sync_upload(
             local_path,

@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from twat_fs.upload import setup_provider, setup_providers, upload_file
+from twat_fs.upload_providers.core import NonRetryableError
 from twat_fs.upload_providers import (
     catbox,
     litterbox,
@@ -41,48 +42,19 @@ try:
 except ImportError:
     HAS_DROPBOX = False
 
-# Test data
-TEST_DIR = Path(__file__).parent / "data"
-SMALL_FILE = TEST_DIR / "test.txt"
-LARGE_FILE = TEST_DIR / "large_test.bin"  # Will be created dynamically
-LARGE_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 
-# Create test directory if it doesn't exist
-TEST_DIR.mkdir(exist_ok=True)
-
-# Create a small test file if it doesn't exist
-if not SMALL_FILE.exists():
-    with open(SMALL_FILE, "w") as f:
-        f.write("This is a test file for upload testing.")
-
-
-@pytest.fixture(scope="session")
-def large_test_file():
-    """Create a large test file for testing."""
-    if not LARGE_FILE.exists():
-        with open(LARGE_FILE, "wb") as f:
-            f.write(os.urandom(LARGE_FILE_SIZE))
-    return LARGE_FILE
-
-
-@pytest.fixture(scope="session", autouse=True)
-def cleanup_test_files():
-    """Clean up test files after tests."""
-    yield
-    if LARGE_FILE.exists():
-        LARGE_FILE.unlink()
+@pytest.fixture
+def small_file(tmp_path: Path) -> Path:
+    path = tmp_path / "test.txt"
+    path.write_text("This is a test file for upload testing.")
+    return path
 
 
 @pytest.fixture
-def small_file():
-    """Return the small test file for testing."""
-    return SMALL_FILE
-
-
-@pytest.fixture
-def large_file(large_test_file):
-    """Return the large test file for testing."""
-    return large_test_file
+def large_file(tmp_path: Path) -> Path:
+    path = tmp_path / "large_test.bin"
+    path.write_bytes(os.urandom(10 * 1024 * 1024))
+    return path
 
 
 @pytest.mark.online
@@ -101,23 +73,23 @@ class TestS3Integration:
         provider_info = setup_provider("s3")
         assert provider_info.success
 
-    def test_s3_upload_small_file(self):
+    def test_s3_upload_small_file(self, small_file: Path):
         """Test uploading a small file to S3."""
-        url = upload_file(SMALL_FILE, provider="s3")
+        url = upload_file(small_file, provider="s3")
         assert url and url.startswith("http")
 
-    def test_s3_upload_large_file(self, large_test_file):
+    def test_s3_upload_large_file(self, large_file):
         """Test uploading a large file to S3."""
-        url = upload_file(large_test_file, provider="s3")
+        url = upload_file(large_file, provider="s3")
         assert url and url.startswith("http")
         # Check that the file was uploaded successfully
         # This is a basic check, in a real test we might want to download and verify
         assert url and url.startswith("http")
 
-    def test_s3_upload_with_custom_endpoint(self, monkeypatch):
+    def test_s3_upload_with_custom_endpoint(self, small_file: Path, monkeypatch):
         """Test uploading with a custom S3 endpoint."""
         monkeypatch.setenv("AWS_ENDPOINT_URL", "https://custom-endpoint.example.com")
-        url = upload_file(SMALL_FILE, provider="s3")
+        url = upload_file(small_file, provider="s3")
         assert url and url.startswith("http")
 
 
@@ -129,34 +101,20 @@ class TestDropboxIntegration:
     def test_dropbox_setup(self) -> None:
         """Test Dropbox setup."""
         result = setup_provider("dropbox")
-        # Test should pass if either:
-        # 1. Provider is properly configured (success is True)
-        # 2. Provider needs setup (success is False and explanation contains setup instructions)
-        assert result.success is True or (
-            result.success is False
-            and "DROPBOX_ACCESS_TOKEN" in result.explanation
-            and "setup" in result.explanation.lower()
-        )
+        assert result.success or "DROPBOX_ACCESS_TOKEN" in result.help_info["setup"]
 
-    def test_dropbox_upload_small_file(self) -> None:
-        """Test uploading a small file to Dropbox."""
-        try:
-            url = upload_file(SMALL_FILE, provider="dropbox")
-            assert url.startswith("https://")
-        except ValueError as e:
-            # Test should pass if error is due to expired credentials or not configured
-            assert "Failed to initialize Dropbox client" in str(e)
-            assert "expired_access_token" in str(e) or "not configured" in str(e)
+    def test_dropbox_upload_small_file(self, small_file: Path) -> None:
+        self._check_upload(small_file)
 
-    def test_dropbox_upload_large_file(self, large_test_file: Path) -> None:
-        """Test uploading a large file to Dropbox."""
-        try:
-            url = upload_file(large_test_file, provider="dropbox")
-            assert url.startswith("https://")
-        except ValueError as e:
-            # Test should pass if error is due to expired credentials or not configured
-            assert "Failed to initialize Dropbox client" in str(e)
-            assert "expired_access_token" in str(e) or "not configured" in str(e)
+    def test_dropbox_upload_large_file(self, large_file: Path) -> None:
+        self._check_upload(large_file)
+
+    def _check_upload(self, path: Path) -> None:
+        if not setup_provider("dropbox").success:
+            with pytest.raises(NonRetryableError, match="dropbox"):
+                upload_file(path, provider="dropbox")
+            return
+        assert upload_file(path, provider="dropbox").startswith("https://")
 
 
 @pytest.mark.online
@@ -175,14 +133,14 @@ class TestFalIntegration:
         provider_info = setup_provider("fal")
         assert provider_info.success
 
-    def test_fal_upload_small_file(self):
+    def test_fal_upload_small_file(self, small_file: Path):
         """Test uploading a small file to FAL."""
-        url = upload_file(SMALL_FILE, provider="fal")
+        url = upload_file(small_file, provider="fal")
         assert url and url.startswith("http")
 
-    def test_fal_upload_large_file(self, large_test_file):
+    def test_fal_upload_large_file(self, large_file):
         """Test uploading a large file to FAL."""
-        url = upload_file(large_test_file, provider="fal")
+        url = upload_file(large_file, provider="fal")
         assert url and url.startswith("http")
         # Check that the file was uploaded successfully
         # This is a basic check, in a real test we might want to download and verify

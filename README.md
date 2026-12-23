@@ -2,50 +2,11 @@
 this_file: README.md
 ---
 
-# twat-fs: Robust File Uploads for the `twat` Ecosystem
+# twat-fs
 
-**`twat-fs` is a Python library providing flexible and resilient file upload capabilities, designed as part of the [twat](https://pypi.org/project/twat/) collection of utilities. It offers a unified interface for uploading files to various storage providers, complete with smart error handling, fallback mechanisms, and extensive configuration options.**
+Upload a file from Python or the command line and get its URL. Choose a provider explicitly to control where the file goes. The default order starts with public anonymous services.
 
-## Overview
-
-**What is `twat-fs`?**
-
-`twat-fs` simplifies the process of uploading files from your Python applications or command line to a multitude of cloud storage services and simple hosting providers. It acts as an abstraction layer, allowing you to write code once and seamlessly switch between different backends.
-
-**Who is it for?**
-
-- **Python Developers:** Anyone needing to integrate file uploads into their applications without worrying about the specifics of each provider's API.
-- **CLI Users:** Individuals looking for a quick and reliable way to upload files from the terminal.
-- **Users of the `twat` ecosystem:** `twat-fs` integrates smoothly with other `twat` tools, providing a consistent experience.
-
-**Why is it useful?**
-
-Dealing with file uploads can be complex. Different providers have different APIs, authentication methods, and error responses. `twat-fs` handles these complexities for you, offering:
-
-- **Simplicity:** Easy-to-use API and CLI.
-- **Reliability:** Automatic retries for temporary issues and fallback to alternative providers for permanent failures.
-- **Flexibility:** Support for a range of providers, from simple anonymous hosts to robust services like AWS S3 and Dropbox.
-- **Extensibility:** A clear protocol for adding new storage providers.
-- **Transparency:** Clear error messages and logging for easier debugging.
-
-## Features
-
-- **Multiple Provider Support:** Upload to various services like Catbox, Litterbox, 0x0.st, x0.at, Uguu.se, Filebin, Pixeldrain, Dropbox, AWS S3, and Fal.ai.
-- **Unified Interface:** Consistent API and CLI commands regardless of the chosen provider.
-- **Smart Fallback System:**
-  - Automatically retries uploads on temporary errors with exponential backoff.
-  - Falls back to the next configured provider in case of non-retryable errors.
-  - Circular fallback ensures all preferred providers are attempted.
-  - "Fragile" mode to disable fallback and fail immediately if a specific provider fails.
-- **URL Validation:** Attempts to verify that the URL returned by a provider is accessible before confirming success.
-- **Progressive Enhancement:** Start with zero-configuration simple providers and scale up to authenticated, feature-rich providers as needed.
-- **Developer-Friendly:**
-  - Clear interfaces and comprehensive type hints.
-  - Well-defined error types (`RetryableError`, `NonRetryableError`) for granular error handling.
-  - Factory pattern for easy and consistent provider instantiation.
-- **Extensible Design:** Providers follow a defined protocol, making it straightforward to add support for new services. Templates are available for simple and authenticated providers.
-- **Configuration Checks:** CLI tools to check if providers are correctly configured and operational, including online tests.
-- **Async/Sync Harmony:** Utilities to convert between asynchronous and synchronous functions, allowing providers to be implemented in either style while maintaining a consistent user-facing API.
+**Each provider gets one submission.** A timeout, dropped connection or missing response can mean the provider already has the file. The uploader stops and reports an unknown outcome. Check the destination before trying again.
 
 ## Installation
 
@@ -70,22 +31,43 @@ Without `twat-cache`, everything works; nothing is memoised.
 twat-fs upload file.jpg                                 # try the default providers in order
 twat-fs upload file.jpg --provider s3 --fragile         # one provider, no fallback
 twat-fs upload file.jpg --provider "[s3,dropbox,x0at]"  # your own fallback order
-twat-fs upload file.jpg --unique                        # add a timestamp to the name
+twat-fs upload file.jpg --provider s3 --unique          # add a random suffix
 twat-fs upload file.jpg --provider s3 --remote_path my_uploads/
 twat-fs upload file.jpg --verbose                       # progress on stderr
 twat-fs upload file.jpg --no_check                      # skip download verification
 
 twat-fs upload_provider status           # setup status of every provider
 twat-fs upload_provider status s3 --online  # also run a real upload test
-twat-fs upload_provider list             # IDs of the ready providers
 twat-fs version
 ```
 
-`upload` prints the URL. By default it downloads the file again and compares SHA-256 hashes; `--no_check` turns that off. `--force` overwrites existing remote files where the provider supports it.
+`upload` prints the full URL on stdout, including any access signature. Treat it as sensitive. Diagnostics go to stderr with credential values, URL userinfo, Authorization headers and signature parameters redacted.
+
+The uploader checks the returned URL with HTTP HEAD. By default the CLI also downloads the file and compares SHA-256 hashes. `--no_check` skips the download only. Use it for single-download services where verification would consume the link.
+
+If verification fails, the CLI prints the known URL on stdout, reports **uploaded but unverified** on stderr and exits with status 1. Check the exit status even when stdout contains a URL. No other provider receives the file.
 
 Extra console scripts: `file2url` and `twat-fs-upload` (same as `twat-fs upload`), `twat-fs-upload-provider`, `twat-fs-version`.
 
 Uploading publishes your file to a third party. Anonymous services are public to anyone with the URL.
+
+## Destination and overwrite rules
+
+Only S3 and Dropbox accept `--remote_path`, `--unique` or `--force`. Select one or both explicitly. A list containing an unsupported provider is rejected before upload. Omit `--remote_path` to use the local filename. An empty path is invalid.
+
+| Command options for `file.jpg` | Destination |
+|---|---|
+| `--provider s3` | Key `file.jpg` in `AWS_S3_BUCKET` |
+| `--provider s3 --remote_path my_uploads/` | Key `my_uploads/file.jpg` |
+| `--provider s3 --remote_path archive/image.jpg` | Exact key `archive/image.jpg` |
+| `--provider dropbox --remote_path archive/` | `/upload/archive/file.jpg` |
+| `--provider dropbox --remote_path /archive/image.jpg` | `/archive/image.jpg` |
+
+A trailing slash appends the local filename. In Python, use a string to preserve the slash. `--unique` adds a random UUID before the final extension.
+
+- S3 sends a single PUT with `IfNoneMatch="*"` by default. If the key exists or the endpoint rejects the condition, the operation fails. It never retries with an unconditional write. Use `--force` only if you intend to allow replacement. The single PUT limit is 5 GB.
+- Dropbox uses add mode for both small uploads and multipart commits. `--force` selects overwrite mode. An inconclusive metadata check stops the upload even with `--force`. Relative names use `/upload` by default. Python callers can change that base with `UploadOptions(upload_path=...)`.
+- fal uses one authenticated CDN request to avoid the SDK's automatic retries and repository fallback. It does not use multipart transfer.
 
 ## Python
 
@@ -94,10 +76,10 @@ from twat_fs.upload import UploadOptions, upload_file
 
 url = upload_file("file.jpg")
 url = upload_file("file.jpg", provider=["s3", "x0at"])
-url = upload_file("file.jpg", options=UploadOptions(unique=True, fragile=True))
+url = upload_file("file.jpg", provider="s3", options=UploadOptions(remote_path="archive/", unique=True))
 ```
 
-`upload_file` from `twat_fs.upload` does not verify the download. `from twat_fs import upload_file` is the CLI method instead: it takes `unique`, `fragile`, `no_check` and friends as keyword arguments and does verify.
+The function in `twat_fs.upload` checks HEAD and returns the URL without downloading the file. On a failed check it raises `UnverifiedUploadError` from `twat_fs.upload_providers.core`. Its `.url` attribute holds the full URL. Unknown outcomes and exhausted providers raise `NonRetryableError`. The top-level `twat_fs.upload_file` uses the CLI method and its verification and exit behaviour.
 
 ## Providers
 
@@ -117,11 +99,13 @@ Default order, from `PROVIDERS_PREFERENCE`. Terms and limits are set by each ser
 | `catbox` | permanent, 200 MB; low priority because it sometimes stores empty files |
 | `fal`, `s3`, `dropbox` | need credentials |
 
-A temporary error is retried; a permanent one, or exhausted retries, moves on to the next provider. `--fragile` disables that fallback.
+Fallback is limited to failures known to precede submission, such as missing configuration, DNS lookup failure or connection refusal. Ambiguous SDK errors, timeouts and failed verification stop the operation. Local file errors stop before upload. `--fragile` disables fallback entirely.
 
 ## Credentials
 
-Credentials come from environment variables and are never cached on disk.
+Set credentials in the environment. The package does not load `.env`. With the optional v3 cache, Dropbox credentials stay in memory for five minutes.
+
+S3 uses explicit AWS access and secret keys before web identity when both are configured. To use web identity, unset the static keys and set `AWS_ROLE_ARN` and `AWS_WEB_IDENTITY_TOKEN_FILE`. With a role ARN alone, the provider uses STS AssumeRole with the available source credentials. Otherwise boto3 can use its usual credential chain, including shared credentials. Set the correct bucket region because a redirected PUT will not be replayed. S3 setup checks access with `ListBuckets`. Private objects may fail the unauthenticated URL check after upload.
 
 ```bash
 # Dropbox

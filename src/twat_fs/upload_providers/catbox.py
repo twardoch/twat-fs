@@ -12,7 +12,7 @@ from typing import BinaryIO, ClassVar, cast  # cast is already here
 import aiohttp
 import asyncio
 
-from twat_fs.upload_providers.core import RetryableError
+from twat_fs.upload_providers.core import NonRetryableError
 from twat_fs.upload_providers.protocols import ProviderClient, ProviderHelp
 from twat_fs.upload_providers.provider_types import UploadResult
 from twat_fs.upload_providers.simple import BaseProvider
@@ -71,12 +71,12 @@ class CatboxProvider(BaseProvider):
             data.add_field("fileToUpload", f, filename=file_path.name)
 
             async with aiohttp.ClientSession() as session:
-                async with session.post(self.upload_url, data=data) as response:
+                async with session.post(self.upload_url, data=data, allow_redirects=False) as response:
                     handle_http_response(response, self.provider_name)
                     body = (await response.text()).strip()
                     if not body.startswith(("http://", "https://")):
-                        msg = f"Unexpected response body: {body!r}"
-                        raise RetryableError(msg, self.provider_name)
+                        msg = "Missing URL from Catbox"
+                        raise NonRetryableError(msg, self.provider_name)
                     return body
 
     def upload_file_impl(self, file: BinaryIO) -> UploadResult:
@@ -89,46 +89,28 @@ class CatboxProvider(BaseProvider):
         Returns:
             UploadResult containing the URL and status
         """
-        try:
-            # We need to use a temporary path approach since Catbox requires a file path
-            # rather than a file handle for the upload
-            temp_path = Path(file.name)
+        # We need to use a temporary path approach since Catbox requires a file path
+        # rather than a file handle for the upload
+        temp_path = Path(file.name)
 
-            # Run the async upload function
-            url = asyncio.run(self._do_upload(temp_path))
+        # Run the async upload function
+        url = asyncio.run(self._do_upload(temp_path))
 
-            # Log successful upload
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=True,
-            )
+        # Log successful upload
+        log_upload_attempt(
+            provider_name=self.provider_name,
+            file_path=file.name,
+            success=True,
+        )
 
-            return UploadResult(
-                url=url,
-                metadata={
-                    "provider": self.provider_name,
-                    "success": True,
-                    "raw_url": url,
-                },
-            )
-        except Exception as e:
-            # Log failed upload
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=False,
-                error=e,
-            )
-
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": self.provider_name,
-                    "success": False,
-                    "error": str(e),
-                },
-            )
+        return UploadResult(
+            url=url,
+            metadata={
+                "provider": self.provider_name,
+                "success": True,
+                "raw_url": url,
+            },
+        )
 
 
 # Module-level functions to implement the Provider protocol
@@ -155,9 +137,9 @@ def upload_file(
 
     Args:
         local_path: Path to the file to upload
-        remote_path: Ignored for this provider
-        unique: Ignored for this provider
-        force: Ignored for this provider
+        remote_path: Unsupported by this provider
+        unique: Unsupported by this provider
+        force: Unsupported by this provider
         upload_path: Ignored for this provider
 
     Returns:

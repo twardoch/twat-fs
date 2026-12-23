@@ -8,8 +8,6 @@ This module provides functionality to upload files to FAL's storage service.
 from __future__ import annotations
 from typing import Any, BinaryIO, ClassVar, cast
 from pathlib import Path
-import tempfile
-import os
 
 import fal_client
 from loguru import logger
@@ -17,7 +15,7 @@ from loguru import logger
 from twat_fs.upload_providers.protocols import ProviderClient, ProviderHelp
 from twat_fs.upload_providers.simple import BaseProvider
 from twat_fs.upload_providers.core import (
-    RetryableError,
+    redact,
     NonRetryableError,
     convert_to_upload_result,
 )
@@ -67,9 +65,8 @@ class FalProvider(BaseProvider):
         try:
             return fal_client.SyncClient(key=self.key)
         except Exception as e:
-            logger.error(f"Failed to create FAL client: {e}")
             msg = f"Failed to create FAL client: {e}"
-            raise NonRetryableError(msg, self.provider_name) from e
+            raise NonRetryableError(msg, self.provider_name) from None
 
     @classmethod
     def get_credentials(cls) -> dict[str, str] | None:
@@ -103,75 +100,27 @@ class FalProvider(BaseProvider):
             provider = cls(key=str(creds["key"]).strip())
             return cast(ProviderClient, provider)
         except Exception as err:
-            logger.warning(f"Failed to initialize FAL provider: {err}")
+            logger.warning(f"Failed to initialize FAL provider: {redact(err)}")
             return None
 
     def _do_upload(self, file: BinaryIO) -> str:
-        """
-        Internal method to handle the actual upload to FAL.
-
-        Args:
-            file: Open file handle to upload
-
-        Returns:
-            str: URL of the uploaded file
-
-        Raises:
-            RetryableError: For temporary failures that can be retried
-            NonRetryableError: For permanent failures
-        """
-        # Verify FAL client is properly initialized
-        if not hasattr(self.client, "upload_file"):
-            msg = "FAL client not properly initialized"
+        """Use fal's CDN directly because SyncClient.upload_file retries and switches repositories."""
+        # shortcut: the SDK exposes no public single-attempt mode, use it when available.
+        with self.client._get_cdn_client() as cdn:
+            response = cdn.post(
+                "https://v3.fal.media/files/upload",
+                content=file,
+                headers={"Content-Type": "application/octet-stream"},
+                follow_redirects=False,
+            )
+        if not 200 <= response.status_code < 300:
+            msg = f"FAL upload returned status {response.status_code}"
             raise NonRetryableError(msg, self.provider_name)
-
-        # Check if FAL key is still valid
-        try:
-            # Just try to access a property that requires auth
-            _ = self.client.key
-            logger.debug("FAL: API credentials verified")
-        except Exception as e:
-            if "401" in str(e) or "unauthorized" in str(e).lower():
-                msg = "FAL API key is invalid or expired. Please generate a new key."
-                raise NonRetryableError(msg, self.provider_name) from e
-            msg = f"FAL API check failed: {e}"
-            raise RetryableError(msg, self.provider_name) from e
-
-        # FAL upload_file() requires a file path, not a BinaryIO object
-        # Create a temporary file with the content
-        with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
-            try:
-                # Write the file content to temporary file
-                file.seek(0)  # Ensure we're at the beginning
-                tmp_file.write(file.read())
-                tmp_file.flush()
-
-                # Upload using the temporary file path
-                result = self.client.upload_file(tmp_file.name)
-
-                if not result:
-                    msg = "FAL upload failed - no URL in response"
-                    raise RetryableError(msg, self.provider_name) from None
-
-                result_str = str(result).strip()
-                if not result_str:
-                    msg = "FAL upload failed - empty URL in response"
-                    raise RetryableError(msg, self.provider_name) from None
-
-                return result_str
-
-            except Exception as e:
-                if "401" in str(e) or "unauthorized" in str(e).lower():
-                    msg = f"FAL upload failed - unauthorized: {e}"
-                    raise NonRetryableError(msg, self.provider_name) from e
-                msg = f"FAL upload failed: {e}"
-                raise RetryableError(msg, self.provider_name) from e
-            finally:
-                # Clean up the temporary file
-                try:
-                    os.unlink(tmp_file.name)
-                except OSError:
-                    logger.warning(f"Failed to clean up temporary file: {tmp_file.name}")
+        url = response.json().get("access_url")
+        if not isinstance(url, str) or not url.strip():
+            msg = "FAL upload returned no URL"
+            raise NonRetryableError(msg, self.provider_name)
+        return url.strip()
 
     def upload_file_impl(self, file: BinaryIO) -> UploadResult:
         """
@@ -184,23 +133,18 @@ class FalProvider(BaseProvider):
             UploadResult: Upload result with URL and metadata
 
         Raises:
-            RetryableError: For temporary failures that can be retried
-            NonRetryableError: For permanent failures
+            NonRetryableError: If the upload outcome is unknown
         """
-        try:
-            url = self._do_upload(file)
-            log_upload_attempt(self.provider_name, file.name, success=True)
+        url = self._do_upload(file)
+        log_upload_attempt(self.provider_name, file.name, success=True)
 
-            return convert_to_upload_result(
-                url,
-                metadata={
-                    "provider": self.provider_name,
-                    "success": True,
-                },
-            )
-        except Exception as e:
-            log_upload_attempt(self.provider_name, file.name, success=False, error=e)
-            raise
+        return convert_to_upload_result(
+            url,
+            metadata={
+                "provider": self.provider_name,
+                "success": True,
+            },
+        )
 
 
 # Module-level functions that delegate to the FalProvider class
@@ -233,9 +177,9 @@ def upload_file(
 
     Args:
         local_path: Path to the file to upload
-        remote_path: Optional remote path (ignored for FAL)
-        unique: Whether to ensure unique filenames (ignored for FAL)
-        force: Whether to overwrite existing files (ignored for FAL)
+        remote_path: Unsupported by this provider
+        unique: Unsupported by this provider
+        force: Unsupported by this provider
         upload_path: Base path for uploads (ignored for FAL)
 
     Returns:
@@ -243,7 +187,6 @@ def upload_file(
 
     Raises:
         FileNotFoundError: If the file doesn't exist
-        RetryableError: For temporary failures that can be retried
         NonRetryableError: For permanent failures
         ValueError: If provider initialization fails
     """

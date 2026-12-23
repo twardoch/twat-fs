@@ -7,6 +7,9 @@ Provides common functionality for retrying uploads, handling errors, and managin
 
 import asyncio
 import functools
+import os
+import re
+import socket
 import time
 from enum import StrEnum
 from pathlib import Path
@@ -20,6 +23,8 @@ from typing import (
 )
 from collections.abc import Callable, Awaitable
 import aiohttp
+import requests
+from urllib3.exceptions import MaxRetryError, NewConnectionError
 from loguru import logger
 
 try:
@@ -164,7 +169,9 @@ def with_retry(
                     else:  # CONSTANT
                         delay = initial_delay
 
-                    logger.warning(f"Attempt {attempt + 1}/{max_attempts} failed: {e}. Retrying in {delay:.1f}s...")
+                    logger.warning(
+                        f"Attempt {attempt + 1}/{max_attempts} failed: {redact(e)}. Retrying in {delay:.1f}s..."
+                    )
                     time.sleep(delay)
 
             assert last_exception is not None  # for type checker # noqa: S101
@@ -207,7 +214,9 @@ def with_async_retry(
                     else:  # CONSTANT
                         delay = initial_delay
 
-                    logger.warning(f"Attempt {attempt + 1}/{max_attempts} failed: {e}. Retrying in {delay:.1f}s...")
+                    logger.warning(
+                        f"Attempt {attempt + 1}/{max_attempts} failed: {redact(e)}. Retrying in {delay:.1f}s..."
+                    )
                     await asyncio.sleep(delay)
 
             assert last_exception is not None  # for type checker # noqa: S101
@@ -275,12 +284,32 @@ def async_to_sync[**P, T_co](func: AsyncUploadCallable[P, T_co]) -> UploadCallab
     return wrapper
 
 
+def redact(error: object) -> str:
+    """Strip credentials from diagnostics without modifying the returned upload URL."""
+    text = str(error)
+    text = re.sub(r"(?i)([a-z][a-z0-9+.-]*://)[^/\s?#]*@", r"\1[redacted]@", text)
+    text = re.sub(r"""(?i)(authorization["']?\s*[:,=]\s*)[^\r\n]+""", r"\1[redacted]", text)
+    text = re.sub(
+        r"(?i)([?&](?:sig|signature|token|rlkey|access_token|awsaccesskeyid|x-(?:amz|goog)-(?:signature|credential|security-token))=)[^&#\s]*",
+        r"\1[redacted]",
+        text,
+    )
+    secrets = {
+        value
+        for name, value in os.environ.items()
+        if value and name.endswith(("_KEY", "_KEY_ID", "_TOKEN", "_SECRET", "_PASSWORD", "_USERHASH"))
+    }
+    for value in sorted(secrets, key=len, reverse=True):
+        text = text.replace(value, "[redacted]")
+    return text
+
+
 class UploadError(TwatFsError):
     """Base class for upload errors."""
 
     def __init__(self, message: str, provider: str | None = None) -> None:
         """Initialize with message and optional provider name."""
-        super().__init__(message)
+        super().__init__(redact(message))
         self.provider = provider
 
 
@@ -290,6 +319,30 @@ class RetryableError(UploadError):
 
 class NonRetryableError(UploadError):
     """Error that should not be retried (e.g., invalid credentials)."""
+
+
+class BeforeSubmissionError(NonRetryableError):
+    """The provider was unavailable before any upload could start."""
+
+
+def connection_not_established(error: Exception) -> bool:
+    """Only unwrap connection setup errors, never arbitrary causes of a failed upload."""
+    cause: BaseException | None = error
+    if isinstance(error, aiohttp.ClientConnectorError):
+        cause = error.os_error
+    elif isinstance(error, requests.ConnectionError) and error.args:
+        failure = error.args[0]
+        if isinstance(failure, MaxRetryError) and isinstance(failure.reason, NewConnectionError):
+            cause = failure.reason.__cause__
+    return isinstance(cause, ConnectionRefusedError | socket.gaierror)
+
+
+class UnverifiedUploadError(NonRetryableError):
+    """The caller can recover the full URL without exposing it in diagnostics."""
+
+    def __init__(self, url: str, reason: object, provider: str | None = None) -> None:
+        self.url = url
+        super().__init__(f"uploaded but unverified: {url} ({reason})", provider)
 
 
 @ucache(ttl=86400)  # Successful checks are remembered for 24 hours; failures raise and are not cached
@@ -329,7 +382,7 @@ async def validate_url(url: str, timeout: aiohttp.ClientTimeout = URL_CHECK_TIME
             raise RetryableError(msg)
     except aiohttp.ClientError as e:
         msg = f"URL validation failed: {e}"
-        raise RetryableError(msg) from e
+        raise RetryableError(msg) from None
 
 
 @with_async_retry(
@@ -376,7 +429,10 @@ def with_url_validation[**P](
     async def wrapper(*args: P.args, **kwargs: P.kwargs) -> UploadResult:
         result = await func(*args, **kwargs)
         if isinstance(result, str):
-            return await ensure_url_accessible(result)
+            try:
+                return await ensure_url_accessible(result)
+            except Exception as exc:
+                raise UnverifiedUploadError(result, exc) from None
         return result
 
     return wrapper

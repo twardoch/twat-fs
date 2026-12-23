@@ -11,25 +11,22 @@ import os
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
-from datetime import datetime, UTC
 from typing import TypedDict, TYPE_CHECKING
 from urllib import parse
 
 import dropbox
+from requests import Response
 from dropbox.exceptions import AuthError
-from dotenv import load_dotenv
 from loguru import logger
-from tenacity import retry, stop_after_attempt, wait_exponential
-from twat_fs.upload_providers.core import ucache
+from twat_fs.upload_providers.core import UploadError, redact, ucache
 
 from twat_fs.upload_providers.provider_types import UploadResult
 from twat_fs.upload_providers.simple import BaseProvider
 from twat_fs.upload_providers.protocols import ProviderHelp, ProviderClient
-from twat_fs.upload_providers.core import UploadError
 from twat_fs.upload_providers.utils import (
     create_provider_help,
+    destination_name,
     get_env_credentials,
-    validate_file,
     log_upload_attempt,
 )
 
@@ -59,8 +56,6 @@ PROVIDER_HELP: ProviderHelp = create_provider_help(
     auth_required="DROPBOX_ACCESS_TOKEN env var",
 )
 
-load_dotenv()
-
 # Constants
 DEFAULT_UPLOAD_PATH = "/upload"
 MAX_FILE_SIZE = 150 * 1024 * 1024  # 150MB
@@ -76,6 +71,12 @@ class DropboxCredentials(TypedDict):
     app_secret: str | None
 
 
+def _reject_upload_reauthentication(response: Response, **_kwargs: Any) -> None:
+    """The SDK can refresh an expired token and replay a binary POST even with retries disabled."""
+    if response.status_code == 401 and "Dropbox-API-Arg" in response.request.headers:
+        response.raise_for_status()
+
+
 class DropboxClient(BaseProvider):
     """Wrapper around Dropbox client that implements our ProviderClient protocol."""
 
@@ -86,14 +87,24 @@ class DropboxClient(BaseProvider):
         """Initialize the Dropbox client."""
         self.provider_name = "dropbox"
         self.credentials = credentials
-        self.dbx = self._create_client()
+        try:
+            self.dbx = self._create_client()
+        except Exception as e:
+            msg = f"Failed to initialize Dropbox client: {e}"
+            raise DropboxUploadError(msg) from None
 
     def _create_client(self) -> dropbox.Dropbox:
         """Create and return a Dropbox client instance."""
+        session = dropbox.create_session()
+        session.max_redirects = 0
+        session.hooks["response"].append(_reject_upload_reauthentication)
         return dropbox.Dropbox(
+            session=session,
             oauth2_access_token=self.credentials["access_token"],
             oauth2_refresh_token=self.credentials["refresh_token"],
             app_key=self.credentials["app_key"],
+            max_retries_on_error=0,
+            max_retries_on_rate_limit=0,
         )
 
     def _refresh_token_if_needed(self) -> None:
@@ -112,9 +123,9 @@ class DropboxClient(BaseProvider):
                 try:
                     self.dbx.refresh_access_token()
                 except Exception as refresh_err:
-                    logger.debug(f"Unable to refresh access token: {refresh_err}")
+                    logger.debug(f"Unable to refresh access token: {redact(refresh_err)}")
             else:
-                logger.debug(f"Authentication error: {e}")
+                logger.debug(f"Authentication error: {redact(e)}")
 
     def upload_file_impl(
         self,
@@ -150,40 +161,29 @@ class DropboxClient(BaseProvider):
             actual_upload_path = DEFAULT_UPLOAD_PATH if upload_path is None else upload_path
             actual_upload_path = _normalize_path(actual_upload_path)
 
-            # Use original filename if no remote path specified
-            remote_path = path.name if remote_path is None else str(remote_path)
-
-            # Add timestamp for unique filenames
-            if unique:
-                timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-                name, ext = os.path.splitext(remote_path)
-                remote_path = f"{name}_{timestamp}{ext}"
-
             # Construct full Dropbox path
-            db_path = _normalize_path(os.path.join(actual_upload_path, remote_path))
-            logger.debug(f"Target Dropbox path: {db_path}")
-
-            # Ensure upload directory exists
-            _ensure_upload_directory(self.dbx, actual_upload_path)
+            target = destination_name(path.name, remote_path, unique)
+            db_path = _normalize_path(os.path.join(actual_upload_path, target))
+            directory = os.path.dirname(db_path)
+            if directory != "/":
+                _ensure_upload_directory(self.dbx, directory)
 
             # Check if file exists
             exists, _remote_metadata = _check_file_exists(self.dbx, db_path)
-            if exists and not force:
-                msg = f"File already exists at {db_path}"
+            if exists and force is not True:
+                msg = f"File already exists at {db_path}. Use --force to overwrite or --unique for a new name."
                 raise DropboxFileExistsError(msg)
 
             # Upload file based on size
+            mode = dropbox.files.WriteMode.overwrite if force is True else dropbox.files.WriteMode.add
             file_size = os.path.getsize(path)
             if file_size <= SMALL_FILE_THRESHOLD:
-                _upload_small_file(self.dbx, path, db_path)
+                _upload_small_file(self.dbx, path, db_path, mode)
             else:
-                _upload_large_file(self.dbx, path, db_path, SMALL_FILE_THRESHOLD)
+                _upload_large_file(self.dbx, path, db_path, SMALL_FILE_THRESHOLD, mode)
 
             # Get shareable URL
             url = _get_share_url(self.dbx, db_path)
-            if not url:
-                msg = "Failed to get share URL"
-                raise DropboxUploadError(msg)
 
             # Log successful upload
             log_upload_attempt(
@@ -201,100 +201,19 @@ class DropboxClient(BaseProvider):
                 },
             )
 
-        except DropboxFileExistsError as e:
-            # Log failed upload
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=False,
-                error=e,
-            )
+        except UploadError:
             raise
         except Exception as e:
-            # Log failed upload
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=False,
-                error=e,
-            )
-            logger.error(f"Failed to upload to Dropbox: {e}")
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": self.provider_name,
-                    "success": False,
-                    "error": str(e),
-                },
-            )
-
-    def upload_file(
-        self,
-        local_path: str | Path,
-        remote_path: str | Path | None = None,
-        *,
-        unique: bool = False,  # Match BaseProvider order
-        force: bool = False,  # Match BaseProvider order
-        upload_path: str | None = DEFAULT_UPLOAD_PATH,
-        **kwargs: Any,
-    ) -> UploadResult:
-        """
-        Upload a file to Dropbox and return its URL.
-
-        Args:
-            local_path: Path to the file to upload
-            remote_path: Optional remote path to use
-            force: Whether to overwrite existing files
-            unique: Whether to ensure unique filenames
-            upload_path: Custom base upload path
-            **kwargs: Additional arguments
-
-        Returns:
-            UploadResult: URL to the uploaded file
-
-        Raises:
-            FileNotFoundError: If file doesn't exist
-            PermissionError: If file can't be read
-            ValueError: If path is not a file
-            RuntimeError: If upload fails
-        """
-        path = Path(local_path)
-        validate_file(path)
-
-        try:
-            with open(path, "rb") as file:
-                return self.upload_file_impl(
-                    file,
-                    remote_path,
-                    force=force,
-                    unique=unique,
-                    upload_path=upload_path,
-                    **kwargs,
-                )
-        except DropboxFileExistsError as e:
-            # Provide a more helpful error message
-            msg = (
-                f"File already exists in Dropbox. Use --force to overwrite, "
-                f"or use --unique to create a unique filename. Error: {e}"
-            )
-            raise ValueError(msg) from e
-        except DropboxUploadError as e:
-            if "expired_access_token" in str(e):
-                msg = "Failed to initialize Dropbox client: expired_access_token"
-            else:
-                msg = f"Failed to initialize Dropbox client: {e}"
-            raise ValueError(msg) from e
-        except Exception as e:
-            msg = f"Failed to upload file: {e}"
-            raise ValueError(msg) from e
+            msg = f"Dropbox upload failed: {redact(e)}"
+            raise DropboxUploadError(msg) from None
 
     def get_account_info(self) -> None:
         """Get account information from Dropbox."""
         try:
             self.dbx.users_get_current_account()
-        except AuthError as e:
-            logger.error(f"Failed to get account info: {e}")
-            raise
+        except Exception as e:
+            msg = f"Failed to get Dropbox account: {e}"
+            raise DropboxUploadError(msg) from None
 
     @classmethod
     def get_credentials(cls) -> dict[str, Any] | None:
@@ -345,7 +264,7 @@ class DropboxClient(BaseProvider):
             try:
                 client.get_account_info()
                 return cast(ProviderClient, client)
-            except AuthError as e:
+            except DropboxUploadError as e:
                 if "expired_access_token" in str(e):
                     if not (credentials["refresh_token"] and credentials["app_key"]):
                         logger.warning(
@@ -354,14 +273,11 @@ class DropboxClient(BaseProvider):
                     else:
                         logger.error("Dropbox access token has expired. Please generate a new token.")
                 else:
-                    logger.error(f"Dropbox authentication failed: {e}")
-                return None
-            except Exception as e:
-                logger.error(f"Failed to initialize Dropbox client: {e}")
+                    logger.error(f"Dropbox authentication failed: {redact(e)}")
                 return None
 
         except Exception as e:
-            logger.error(f"Error initializing Dropbox client: {e}")
+            logger.error(f"Error initializing Dropbox client: {redact(e)}")
             return None
 
 
@@ -400,7 +316,8 @@ def upload_file(
         UploadResult: URL to the uploaded file
 
     Raises:
-        ValueError: If upload fails or credentials are invalid
+        ValueError: If credentials are invalid
+        UploadError: If upload fails
     """
     client = get_provider()
     if not client:
@@ -408,35 +325,14 @@ def upload_file(
         msg = f"Dropbox credentials not found. {help_info}"
         raise ValueError(msg)
 
-    # Use the original filename if no remote path specified
-    if remote_path is None:
-        remote_path = Path(local_path).name
-
-    try:
-        return client.upload_file(
-            local_path,
-            remote_path,
-            force=force,
-            unique=unique,
-            upload_path=upload_path,
-            **kwargs,
-        )
-    except DropboxFileExistsError as e:
-        # Provide a more helpful error message
-        msg = (
-            f"File already exists in Dropbox. Use --force to overwrite, "
-            f"or use --unique to create a unique filename. Error: {e}"
-        )
-        raise ValueError(msg) from e
-    except DropboxUploadError as e:
-        if "expired_access_token" in str(e):
-            msg = "Failed to initialize Dropbox client: expired_access_token"
-        else:
-            msg = f"Failed to initialize Dropbox client: {e}"
-        raise ValueError(msg) from e
-    except Exception as e:
-        msg = f"Failed to upload file: {e}"
-        raise ValueError(msg) from e
+    return client.upload_file(
+        local_path,
+        remote_path,
+        force=force,
+        unique=unique,
+        upload_path=upload_path,
+        **kwargs,
+    )
 
 
 class DropboxUploadError(UploadError):
@@ -479,7 +375,7 @@ def _get_download_url(url: str) -> str | None:
         # Reconstruct URL with updated query
         return parsed._replace(netloc="dl.dropboxusercontent.com", query=parse.urlencode(query)).geturl()
     except Exception as e:
-        logger.error(f"Failed to generate download URL: {e}")
+        logger.error(f"Failed to generate download URL: {redact(e)}")
         return None
 
 
@@ -498,27 +394,15 @@ def _get_share_url(dbx: dropbox.Dropbox, db_path: str) -> str:
         DropboxUploadError: If URL creation fails
     """
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=4, max=10),
-    )
-    def get_url() -> str:
-        try:
-            shared_link = dbx.sharing_create_shared_link_with_settings(db_path)
-            # Convert to direct download URL
-            url = str(shared_link.url).replace("?dl=0", "?dl=1")
-            logger.debug(f"Created share URL: {url}")
-            return url
-        except Exception as e:
-            logger.error(f"Failed to create share URL: {e}")
-            raise
-
     try:
-        url = get_url()
-        return url
+        link = dbx.sharing_create_shared_link_with_settings(db_path)
     except Exception as e:
-        msg = f"Failed to create share URL: {e}"
-        raise DropboxUploadError(msg) from e
+        msg = f"File uploaded but Dropbox could not create a share URL: {e}"
+        raise DropboxUploadError(msg) from None
+    if not link.url:
+        msg = "File uploaded but Dropbox returned no share URL"
+        raise DropboxUploadError(msg)
+    return str(link.url).replace("?dl=0", "?dl=1").replace("&dl=0", "&dl=1")
 
 
 def _ensure_upload_directory(dbx: Any, upload_path: str) -> None:
@@ -532,27 +416,13 @@ def _ensure_upload_directory(dbx: Any, upload_path: str) -> None:
     Raises:
         DropboxUploadError: If directory cannot be created
     """
-    # import dropbox  # type: ignore # Already imported at top level
-
-    logger.debug(f"Ensuring upload directory exists: {upload_path}")
-
     try:
-        # Try to create directory and ancestors
-        try:
-            logger.debug(f"Attempting to create directory: {upload_path}")
-            dbx.files_create_folder_v2(upload_path)
-            logger.debug(f"Successfully created directory: {upload_path}")
-        except dropbox.exceptions.ApiError as e:
-            # Handle folder already exists case
-            if isinstance(e.error, dropbox.files.CreateFolderError) and e.error.get_path().is_conflict():
-                logger.debug(f"Directory already exists: {upload_path}")
-                return
-            # For other API errors, raise
-            logger.error(f"Failed to create directory: {e}")
-            raise
-    except Exception as e:
-        msg = f"Failed to create upload directory: {e}"
-        raise DropboxUploadError(msg) from e
+        dbx.files_create_folder_v2(upload_path)
+    except dropbox.exceptions.ApiError as e:
+        if isinstance(e.error, dropbox.files.CreateFolderError) and e.error.get_path().is_conflict():
+            return
+        msg = f"Failed to create upload directory: {redact(e)}"
+        raise DropboxUploadError(msg) from None
 
 
 def _get_file_metadata(dbx: Any, db_path: str) -> dict | None:
@@ -599,24 +469,26 @@ def _check_file_exists(dbx: Any, db_path: str) -> tuple[bool, dict | None]:
             return True, metadata
         return False, None
     except Exception as e:
-        logger.warning(f"Error checking file existence: {e}")
-        return False, None
+        msg = f"Error checking file existence: {redact(e)}"
+        raise DropboxUploadError(msg) from None
 
 
-def _upload_small_file(dbx: dropbox.Dropbox, file_path: Path, db_path: str) -> None:
+def _upload_small_file(dbx: dropbox.Dropbox, file_path: Path, db_path: str, mode: dropbox.files.WriteMode) -> None:
     """Upload a small file to Dropbox."""
     logger.debug(f"Uploading small file: {file_path} -> {db_path}")
     try:
         with open(file_path, "rb") as f:
-            dbx.files_upload(f.read(), db_path, mode=dropbox.files.WriteMode.overwrite)
+            dbx.files_upload(f.read(), db_path, mode=mode)
         logger.debug(f"Successfully uploaded small file: {db_path}")
     except Exception as e:
-        logger.error(f"Failed to upload small file: {e}")
-        msg = f"Failed to upload file: {e}"
-        raise DropboxUploadError(msg) from e
+        logger.error(f"Failed to upload small file: {redact(e)}")
+        msg = f"Failed to upload file: {redact(e)}"
+        raise DropboxUploadError(msg) from None
 
 
-def _upload_large_file(dbx: dropbox.Dropbox, file_path: Path, db_path: str, chunk_size: int) -> None:
+def _upload_large_file(
+    dbx: dropbox.Dropbox, file_path: Path, db_path: str, chunk_size: int, mode: dropbox.files.WriteMode
+) -> None:
     """Upload a large file to Dropbox using chunked upload."""
     logger.debug(f"Starting chunked upload: {file_path} -> {db_path}")
     file_size = os.path.getsize(file_path)
@@ -629,12 +501,13 @@ def _upload_large_file(dbx: dropbox.Dropbox, file_path: Path, db_path: str, chun
                 session_id=upload_session_start_result.session_id,
                 offset=f.tell(),
             )
-            commit = dropbox.files.CommitInfo(path=db_path, mode=dropbox.files.WriteMode.overwrite)
+            commit = dropbox.files.CommitInfo(path=db_path, mode=mode)
 
             while f.tell() < file_size:
                 if (file_size - f.tell()) <= chunk_size:
                     logger.debug("Uploading final chunk")
                     dbx.files_upload_session_finish(f.read(chunk_size), cursor, commit)
+                    break
                 else:
                     logger.debug(f"Uploading chunk at offset {cursor.offset}")
                     dbx.files_upload_session_append_v2(f.read(chunk_size), cursor)
@@ -642,9 +515,9 @@ def _upload_large_file(dbx: dropbox.Dropbox, file_path: Path, db_path: str, chun
 
         logger.debug(f"Successfully uploaded large file: {db_path}")
     except Exception as e:
-        logger.error(f"Failed to upload large file: {e}")
-        msg = f"Failed to upload file: {e}"
-        raise DropboxUploadError(msg) from e
+        logger.error(f"Failed to upload large file: {redact(e)}")
+        msg = f"Failed to upload file: {redact(e)}"
+        raise DropboxUploadError(msg) from None
 
 
 def _normalize_path(path: str) -> str:
@@ -679,28 +552,28 @@ def _handle_api_error(e: Any, operation: str) -> None:
     # import dropbox  # type: ignore # Already imported at top level
 
     if isinstance(e, AuthError):
-        logger.error(f"Authentication error during {operation}: {e}")
+        logger.error(f"Authentication error during {operation}: {redact(e)}")
         msg = "Authentication failed. Please check your access token or refresh your credentials."
-        raise DropboxUploadError(msg) from e
+        raise DropboxUploadError(msg) from None
     elif isinstance(e, dropbox.exceptions.ApiError):
         if e.error.is_path():
             path_error = e.error.get_path()
             if path_error.is_not_found():
-                logger.error(f"Path not found during {operation}: {e}")
-                msg = f"Path not found: {path_error}"
-                raise DropboxUploadError(msg) from e
+                logger.error(f"Path not found during {operation}: {redact(e)}")
+                msg = f"Path not found: {redact(path_error)}"
+                raise DropboxUploadError(msg) from None
             elif path_error.is_not_file():
-                logger.error(f"Not a file error during {operation}: {e}")
-                msg = f"Not a file: {path_error}"
-                raise DropboxUploadError(msg) from e
+                logger.error(f"Not a file error during {operation}: {redact(e)}")
+                msg = f"Not a file: {redact(path_error)}"
+                raise DropboxUploadError(msg) from None
             elif path_error.is_conflict():
-                logger.error(f"Path conflict during {operation}: {e}")
-                msg = f"Path conflict: {path_error}"
-                raise DropboxUploadError(msg) from e
-        logger.error(f"API error during {operation}: {e}")
-        msg = f"Dropbox API error: {e}"
-        raise DropboxUploadError(msg) from e
+                logger.error(f"Path conflict during {operation}: {redact(e)}")
+                msg = f"Path conflict: {redact(path_error)}"
+                raise DropboxUploadError(msg) from None
+        logger.error(f"API error during {operation}: {redact(e)}")
+        msg = f"Dropbox API error: {redact(e)}"
+        raise DropboxUploadError(msg) from None
     else:
-        logger.error(f"Unexpected error during {operation}: {e}")
-        msg = f"Unexpected error: {e}"
-        raise DropboxUploadError(msg) from e
+        logger.error(f"Unexpected error during {operation}: {redact(e)}")
+        msg = f"Unexpected error: {redact(e)}"
+        raise DropboxUploadError(msg) from None

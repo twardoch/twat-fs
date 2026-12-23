@@ -2,23 +2,13 @@
 """The optional twat-cache integration, with and without the package."""
 
 import importlib.util
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
+from tests import run_python
+
 HAS_TWAT_CACHE = importlib.util.find_spec("twat_cache") is not None
-
-
-def run_python(code: str, **env: str) -> None:
-    """Run code in a fresh interpreter so that import-time behaviour is visible."""
-    subprocess.run(
-        [sys.executable, "-c", code],
-        check=True,
-        env={"PATH": "", "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"), **env},
-        timeout=60,
-    )
 
 
 def test_ucache_when_twat_cache_absent_then_bare_and_called_forms_are_noops() -> None:
@@ -62,3 +52,14 @@ def test_dropbox_credentials_when_cached_then_kept_in_memory_only(
     assert second is not None
     assert second["access_token"] == "first", "credentials should be served from the cache"  # noqa: S105
     assert list(tmp_path.iterdir()) == [], "credentials must never be written to disk"
+
+
+def test_child_interpreter_has_no_credentials_or_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "synthetic")
+    run_python(
+        "import os, sys\n"
+        "assert 'AWS_SECRET_ACCESS_KEY' not in os.environ\n"
+        "try: sys.audit('socket.connect', None, ('example.invalid', 443))\n"
+        "except PermissionError: pass\n"
+        "else: raise AssertionError('socket guard missing')\n"
+    )

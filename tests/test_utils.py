@@ -299,7 +299,7 @@ class TestStandardUploadWrapper:
 
         result = standard_upload_wrapper(
             mock_provider,
-            "test_provider",
+            "dropbox",
             "test_file.txt",
             "remote_file.txt",
             unique=True,

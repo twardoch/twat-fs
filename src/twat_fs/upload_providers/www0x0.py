@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import BinaryIO, ClassVar, cast
 
 from twat_fs.upload_providers.provider_types import UploadResult
-from twat_fs.upload_providers.core import RetryableError, NonRetryableError
+from twat_fs.upload_providers.core import NonRetryableError
 from twat_fs.upload_providers.simple import BaseProvider
 from twat_fs.upload_providers.protocols import ProviderHelp, ProviderClient
 from twat_fs.upload_providers.utils import (
@@ -58,7 +58,9 @@ class Www0x0Provider(BaseProvider):
             NonRetryableError: If the upload fails for any other reason
         """
         files = {"file": file}
-        response = requests.post(self.upload_url, files=files, timeout=30, headers={"User-Agent": "twat-fs/1.0"})
+        response = requests.post(
+            self.upload_url, files=files, allow_redirects=False, timeout=30, headers={"User-Agent": "twat-fs/1.0"}
+        )
 
         # Use standardized HTTP response handling
         handle_http_response(response, self.provider_name)
@@ -81,45 +83,24 @@ class Www0x0Provider(BaseProvider):
         Returns:
             UploadResult containing the URL and status
         """
-        try:
-            # Upload the file
-            url = self._do_upload(file)
+        # Upload the file
+        url = self._do_upload(file)
 
-            # Log successful upload
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=True,
-            )
+        # Log successful upload
+        log_upload_attempt(
+            provider_name=self.provider_name,
+            file_path=file.name,
+            success=True,
+        )
 
-            return UploadResult(
-                url=url,
-                metadata={
-                    "provider": self.provider_name,
-                    "success": True,
-                    "raw_url": url,
-                },
-            )
-        except (RetryableError, NonRetryableError):
-            # Re-raise these errors to allow for retries
-            raise
-        except Exception as e:
-            # Log failed upload
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=False,
-                error=e,
-            )
-
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": self.provider_name,
-                    "success": False,
-                    "error": str(e),
-                },
-            )
+        return UploadResult(
+            url=url,
+            metadata={
+                "provider": self.provider_name,
+                "success": True,
+                "raw_url": url,
+            },
+        )
 
     @classmethod
     def get_credentials(cls) -> None:
@@ -156,9 +137,9 @@ def upload_file(
 
     Args:
         local_path: Path to the file to upload
-        remote_path: Optional remote path (ignored for simple providers)
-        unique: Ignored for this provider
-        force: Ignored for this provider
+        remote_path: Unsupported by this provider
+        unique: Unsupported by this provider
+        force: Unsupported by this provider
         upload_path: Ignored for this provider
 
     Returns:

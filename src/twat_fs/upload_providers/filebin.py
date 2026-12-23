@@ -16,7 +16,6 @@ import secrets
 import string
 
 from twat_fs.upload_providers.provider_types import UploadResult
-from twat_fs.upload_providers.core import RetryableError, NonRetryableError
 from twat_fs.upload_providers.simple import BaseProvider
 from twat_fs.upload_providers.protocols import ProviderHelp, ProviderClient
 from twat_fs.upload_providers.utils import (
@@ -83,42 +82,9 @@ class FilebinProvider(BaseProvider):
             "User-Agent": "twat-fs/1.0",
         }
 
-        # Upload with retries
-        max_retries = 3
-        retry_delay = 2
-
-        for attempt in range(max_retries):
-            try:
-                file.seek(0)  # Reset file pointer for each attempt
-                response = requests.put(
-                    file_url,
-                    data=file,
-                    headers=headers,
-                    timeout=30,
-                )
-
-                # Use standardized HTTP response handling
-                try:
-                    handle_http_response(response, self.provider_name)
-                    return file_url
-                except RetryableError:
-                    if attempt < max_retries - 1:
-                        time.sleep(retry_delay)
-                        retry_delay *= 2
-                        continue
-                    raise
-
-            except requests.RequestException as e:
-                if attempt < max_retries - 1:
-                    time.sleep(retry_delay)
-                    retry_delay *= 2
-                    continue
-                msg = f"Request failed: {e}"
-                raise NonRetryableError(msg, self.provider_name) from e
-
-        # This should never be reached due to the exception handling above
-        msg = "Upload failed after retries"
-        raise NonRetryableError(msg, self.provider_name) from None
+        response = requests.put(file_url, data=file, headers=headers, timeout=30, allow_redirects=False)
+        handle_http_response(response, self.provider_name)
+        return file_url
 
     def upload_file_impl(self, file: BinaryIO) -> UploadResult:
         """
@@ -130,45 +96,27 @@ class FilebinProvider(BaseProvider):
         Returns:
             UploadResult containing the URL and status
         """
-        try:
-            # Get the filename from the file object
-            filename = Path(file.name).name
+        # Get the filename from the file object
+        filename = Path(file.name).name
 
-            # Upload the file
-            url = self._do_upload(file, filename)
+        # Upload the file
+        url = self._do_upload(file, filename)
 
-            # Log successful upload
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=True,
-            )
+        # Log successful upload
+        log_upload_attempt(
+            provider_name=self.provider_name,
+            file_path=file.name,
+            success=True,
+        )
 
-            return UploadResult(
-                url=url,
-                metadata={
-                    "provider": self.provider_name,
-                    "success": True,
-                    "raw_url": url,
-                },
-            )
-        except Exception as e:
-            # Log failed upload
-            log_upload_attempt(
-                provider_name=self.provider_name,
-                file_path=file.name,
-                success=False,
-                error=e,
-            )
-
-            return UploadResult(
-                url="",
-                metadata={
-                    "provider": self.provider_name,
-                    "success": False,
-                    "error": str(e),
-                },
-            )
+        return UploadResult(
+            url=url,
+            metadata={
+                "provider": self.provider_name,
+                "success": True,
+                "raw_url": url,
+            },
+        )
 
     @classmethod
     def get_credentials(cls) -> None:
@@ -205,9 +153,9 @@ def upload_file(
 
     Args:
         local_path: Path to the file to upload
-        remote_path: Optional remote path (ignored for simple providers)
-        unique: Ignored for this provider
-        force: Ignored for this provider
+        remote_path: Unsupported by this provider
+        unique: Unsupported by this provider
+        force: Unsupported by this provider
         upload_path: Ignored for this provider
 
     Returns:

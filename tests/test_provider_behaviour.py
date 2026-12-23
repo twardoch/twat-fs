@@ -39,7 +39,7 @@ def test_status_when_provider_dependencies_missing_then_output_names_extra(
 
 
 @pytest.mark.parametrize("providers", [["x0at"], ["x0at", "litterbox"]])
-def test_upload_when_empty_results_exhaust_providers_then_nonretryable(tmp_path, providers: list[str]) -> None:
+def test_upload_when_empty_url_then_stop_at_first_provider(tmp_path, providers: list[str]) -> None:
     source = tmp_path / "source"
     source.touch()
     client = MagicMock()
@@ -51,8 +51,8 @@ def test_upload_when_empty_results_exhaust_providers_then_nonretryable(tmp_path,
     ):
         upload_file(source, provider=providers)
 
-    assert failure.value.provider == providers[-1]
-    assert client.upload_file.call_count == len(providers)
+    assert failure.value.provider == providers[0]
+    client.upload_file.assert_called_once()
     head.assert_not_called()
 
 
