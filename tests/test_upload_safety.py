@@ -1,6 +1,7 @@
 # this_file: tests/test_upload_safety.py
 """Offline upload and verification boundaries, including CLI argument parsing."""
 
+import os
 import socket
 import traceback
 from pathlib import Path
@@ -269,6 +270,7 @@ def test_status_redacts_identifier_secret(monkeypatch: pytest.MonkeyPatch) -> No
     assert "private_provider_id" not in result.explanation + str(log.mock_calls)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="A backslash separates folders on Windows")
 @pytest.mark.parametrize("provider", ["s3", "dropbox"])
 def test_invalid_local_name_is_rejected_before_any_provider(tmp_path: Path, provider: str) -> None:
     path = tmp_path / r"archive\..\file.txt"
