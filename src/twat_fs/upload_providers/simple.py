@@ -40,19 +40,23 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
 
-def reject_destination_options(provider_name: str, remote_path: str | Path | None, unique: bool, force: bool) -> None:
-    """Reject unsupported destination requests before contacting a provider."""
-    if remote_path is not None and (
-        not isinstance(remote_path, str | Path) or any(part in ("", ".", "..") for part in str(remote_path).split("/"))
-    ):
-        msg = "remote_path must be relative with no empty, . or .. segments"
-        raise ValueError(msg)
+def reject_destination_options(
+    provider_name: str, remote_path: str | Path | None, unique: bool, force: bool
+) -> str | None:
+    """Return a canonical relative destination or reject unsupported options before submission."""
+    if remote_path is not None:
+        key = str(remote_path).replace("\\", "/") if isinstance(remote_path, str | Path) else ""
+        if any(part in ("", ".", "..") for part in key.split("/")):
+            msg = "remote_path must be relative with no empty, . or .. segments"
+            raise ValueError(msg)
+        remote_path = key
     if provider_name in ("s3", "dropbox"):
-        return
+        return remote_path
     requested = {"remote_path": remote_path is not None, "unique": unique, "force": force}
     if unsupported := [key for key, enabled in requested.items() if enabled]:
         msg = f"{redact(provider_name)} does not support {', '.join(unsupported)}"
         raise ValueError(msg)
+    return None
 
 
 @runtime_checkable
@@ -120,7 +124,7 @@ class BaseProvider(ABC, Provider):
             PermissionError: If the file can't be read
             UploadError: If the upload fails
         """
-        reject_destination_options(self.provider_name, remote_path, unique, force)
+        remote_path = reject_destination_options(self.provider_name, remote_path, unique, force)
         path = Path(local_path)
         self._validate_file(path)
 
@@ -259,7 +263,7 @@ class AsyncBaseProvider(BaseProvider):
         Returns:
             UploadResult: Upload result with URL and metadata
         """
-        reject_destination_options(self.provider_name, remote_path, unique, force)
+        remote_path = reject_destination_options(self.provider_name, remote_path, unique, force)
         sync_upload: Callable[..., UploadResult] = to_sync(self.async_upload_file)  # type: ignore[arg-type]
         return sync_upload(
             local_path,

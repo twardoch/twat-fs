@@ -57,7 +57,7 @@ Uploading publishes your file to a third party. Anonymous services are public to
 
 ## Destination and overwrite rules
 
-Only S3 and Dropbox accept `--remote_path`, `--unique` or `--force`. Select one or both explicitly. A list containing an unsupported provider is rejected before upload. Omit `--remote_path` to use the local filename. Use a relative filename. Empty segments, leading or trailing slashes, and standalone `.` or `..` segments are invalid.
+Only S3 and Dropbox accept `--remote_path`, `--unique` or `--force`. Select one or both explicitly. A list containing an unsupported provider is rejected before upload. Omit `--remote_path` to use the local filename. Use a relative filename. Both providers treat backslashes as forward slashes. Empty segments, leading or trailing slashes, and standalone `.` or `..` segments are invalid.
 
 | Command options for `file.jpg` | Destination |
 |---|---|
@@ -69,7 +69,7 @@ Only S3 and Dropbox accept `--remote_path`, `--unique` or `--force`. Select one 
 `--unique` adds a random UUID before the final extension.
 
 - S3 sends a single PUT with `IfNoneMatch="*"` by default. If the key exists or the endpoint rejects the condition, the operation fails. It never retries with an unconditional write. Use `--force` only if you intend to allow replacement. The single PUT limit is 5 GB.
-- Dropbox uses add mode for both small uploads and multipart commits. `--force` selects overwrite mode. An inconclusive metadata check stops the upload even with `--force`. Relative names use `/upload` by default. Python callers can change that base with `UploadOptions(upload_path=...)`.
+- Dropbox uses add mode for both small uploads and multipart commits. `--force` selects overwrite mode. A folder at the destination blocks the upload even with `--force`. An inconclusive metadata check stops the upload even with `--force`. Relative names use `/upload` by default. Python callers can change that base with `UploadOptions(upload_path=...)`.
 - fal uses one authenticated CDN request to avoid the SDK's automatic retries and repository fallback. It does not use multipart transfer.
 
 ## Python

@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- S3 and Dropbox now treat backslashes as forward slashes and reject invalid segments before upload.
+- Dropbox reports a folder at the destination as a conflict and stops before upload or fallback, even with `--force`.
+
 - Python 3.12 or newer is required.
 - Caching uses the `twat-cache` 3.0 `ucache` decorator. `twat-cache` is optional (`twat-fs[cache]`, also in `all`); without it, nothing is memoised.
 - `import twat_fs` no longer changes the `twat-cache` cache directory. Dropbox credentials are cached in memory only, for five minutes.

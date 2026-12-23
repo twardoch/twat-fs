@@ -8,6 +8,7 @@ Supports authenticated uploads to Dropbox.
 from __future__ import annotations
 
 import os
+import posixpath
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
@@ -163,8 +164,8 @@ class DropboxClient(BaseProvider):
 
             # Construct full Dropbox path
             target = destination_name(path.name, remote_path, unique)
-            db_path = _normalize_path(os.path.join(actual_upload_path, target))
-            directory = os.path.dirname(db_path)
+            db_path = posixpath.join(actual_upload_path, target)
+            directory = posixpath.dirname(db_path)
             if directory != "/":
                 _ensure_upload_directory(self.dbx, directory)
 
@@ -351,7 +352,7 @@ class DropboxFileExistsError(DestinationConflictError):
         self.url = url
 
 
-class FolderExistsError(PathConflictError):
+class FolderExistsError(DestinationConflictError):
     """Raised when a folder exists where a file should be uploaded."""
 
 
@@ -440,6 +441,9 @@ def _get_file_metadata(dbx: Any, db_path: str) -> dict | None:
 
     try:
         metadata = dbx.files_get_metadata(db_path)
+        if isinstance(metadata, dropbox.files.FolderMetadata):
+            msg = f"Folder already exists at {db_path}. Choose a different filename."
+            raise FolderExistsError(msg)
         return {
             "size": metadata.size,
             "path": metadata.path_display,
@@ -468,6 +472,8 @@ def _check_file_exists(dbx: Any, db_path: str) -> tuple[bool, dict | None]:
         if metadata := _get_file_metadata(dbx, db_path):
             return True, metadata
         return False, None
+    except FolderExistsError:
+        raise
     except Exception as e:
         msg = f"Error checking file existence: {redact(e)}"
         raise DropboxUploadError(msg) from None

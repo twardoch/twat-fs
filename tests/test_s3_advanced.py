@@ -323,7 +323,12 @@ class TestS3Uploads:
         client.put_object.assert_called_once()
 
     @pytest.mark.parametrize(
-        ("remote_path", "key"), [("folder/test.txt", "folder/test.txt"), ("docs/a b.md", "docs/a b.md")]
+        ("remote_path", "key"),
+        [
+            ("folder/test.txt", "folder/test.txt"),
+            ("docs/a b.md", "docs/a b.md"),
+            (r"folder\test.txt", "folder/test.txt"),
+        ],
     )
     def test_force_uses_requested_key(self, tmp_path: Path, client: MagicMock, remote_path: str, key: str) -> None:
         path = tmp_path / "test.txt"

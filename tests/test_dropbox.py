@@ -8,9 +8,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from twat_fs.upload import setup_provider, upload_file
+from twat_fs.upload import UploadOptions, setup_provider, upload_file
 from twat_fs.upload_providers import ProviderFactory
-from twat_fs.upload_providers.core import NonRetryableError, UploadError
+from twat_fs.upload_providers.core import DestinationConflictError, NonRetryableError, UploadError
 
 sdk = pytest.importorskip("dropbox")
 
@@ -182,3 +182,19 @@ def test_existing_destination_stops_without_fallback(tmp_path: Path, dbx: MagicM
     assert "unknown" not in str(error.value)
     create.assert_called_once_with("dropbox")
     dbx.files_upload.assert_not_called()
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_existing_folder_stops_without_fallback(tmp_path: Path, dbx: MagicMock, force: bool) -> None:
+    path = tmp_path / "input.txt"
+    path.write_text("abc")
+    dbx.files_get_metadata.side_effect = None
+    dbx.files_get_metadata.return_value = sdk.files.FolderMetadata(name="folder", id="id:folder")
+    with (
+        patch("twat_fs.upload.ProviderFactory.create_provider", wraps=ProviderFactory.create_provider) as create,
+        pytest.raises(DestinationConflictError, match="Folder already exists at /upload/folder"),
+    ):
+        upload_file(path, provider=["dropbox", "s3"], options=UploadOptions(remote_path="folder", force=force))
+    create.assert_called_once_with("dropbox")
+    dbx.files_upload.assert_not_called()
+    dbx.files_upload_session_start.assert_not_called()

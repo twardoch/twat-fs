@@ -247,7 +247,9 @@ def test_status_requests_unique_destination(provider: str) -> None:
     create.return_value.upload_file.assert_called_once_with(ANY, unique=True)
 
 
-@pytest.mark.parametrize("key", [".", "..", "a/./b", "a/../b", "/a", "a//b", "a/"])
+@pytest.mark.parametrize(
+    "key", [".", "..", "a/./b", "a/../b", "/a", "a//b", "a/", r"a\..\b", r"a\./b", r"\a", r"a\\b", "a\\"]
+)
 @pytest.mark.parametrize("provider", ["s3", "dropbox"])
 def test_invalid_remote_segments(source: Path, key: str, provider: str) -> None:
     with (
