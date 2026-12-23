@@ -211,26 +211,23 @@ class TestCatboxIntegration:
         result = setup_provider("catbox")
         assert result.success is True  # Should always work since anonymous uploads are supported
 
+    @pytest.mark.online
     def test_catbox_upload_small_file(self, small_file):
         """Test uploading a small file to Catbox."""
-        try:
-            url = upload_file(small_file, provider="catbox")
-            assert isinstance(url, str)
-            assert url.startswith("https://files.catbox.moe/")
-            assert len(url) > len("https://files.catbox.moe/")
-        except Exception as e:
-            pytest.skip(f"Catbox upload failed: {e}")
+        url = upload_file(small_file, provider="catbox")
+        assert isinstance(url, str)
+        assert url.startswith("https://files.catbox.moe/")
+        assert len(url) > len("https://files.catbox.moe/")
 
+    @pytest.mark.online
     def test_catbox_upload_large_file(self, large_file):
         """Test uploading a large file to Catbox."""
-        try:
-            url = upload_file(large_file, provider="catbox")
-            assert isinstance(url, str)
-            assert url.startswith("https://files.catbox.moe/")
-            assert len(url) > len("https://files.catbox.moe/")
-        except Exception as e:
-            pytest.skip(f"Catbox upload failed: {e}")
+        url = upload_file(large_file, provider="catbox")
+        assert isinstance(url, str)
+        assert url.startswith("https://files.catbox.moe/")
+        assert len(url) > len("https://files.catbox.moe/")
 
+    @pytest.mark.online
     @pytest.mark.skipif(
         not os.getenv("CATBOX_USERHASH"),
         reason="Requires CATBOX_USERHASH environment variable",
@@ -263,45 +260,39 @@ class TestLitterboxIntegration:
         result = setup_provider("litterbox")
         assert result.success is True  # Should always work since no auth needed
 
+    @pytest.mark.online
     def test_litterbox_upload_small_file(self, small_file):
         """Test uploading a small file to Litterbox."""
-        try:
-            url = upload_file(small_file, provider="litterbox")
-            assert isinstance(url, str)
-            assert url.startswith("https://litter.catbox.moe/")
-            assert len(url) > len("https://litter.catbox.moe/")
-        except Exception as e:
-            pytest.skip(f"Litterbox upload failed: {e}")
+        url = upload_file(small_file, provider="litterbox")
+        assert isinstance(url, str)
+        assert url.startswith("https://litter.catbox.moe/")
+        assert len(url) > len("https://litter.catbox.moe/")
 
+    @pytest.mark.online
     def test_litterbox_upload_large_file(self, large_file):
         """Test uploading a large file to Litterbox."""
-        try:
-            url = upload_file(large_file, provider="litterbox")
-            assert isinstance(url, str)
-            assert url.startswith("https://litter.catbox.moe/")
-            assert len(url) > len("https://litter.catbox.moe/")
-        except Exception as e:
-            pytest.skip(f"Litterbox upload failed: {e}")
+        url = upload_file(large_file, provider="litterbox")
+        assert isinstance(url, str)
+        assert url.startswith("https://litter.catbox.moe/")
+        assert len(url) > len("https://litter.catbox.moe/")
 
+    @pytest.mark.online
     def test_litterbox_different_expirations(self, small_file):
         """Test Litterbox with different expiration times."""
-        try:
-            # Test with 1 hour expiration
-            provider = litterbox.LitterboxProvider(default_expiration=ExpirationTime.HOUR_1)
-            url = provider.upload_file(small_file)
-            assert isinstance(url, str)
-            assert url.startswith("https://litter.catbox.moe/")
+        # Test with 1 hour expiration
+        provider = litterbox.LitterboxProvider(default_expiration=ExpirationTime.HOUR_1)
+        url = provider.upload_file(small_file)
+        assert isinstance(url, str)
+        assert url.startswith("https://litter.catbox.moe/")
 
-            # Test with 12 hours expiration
-            provider = litterbox.LitterboxProvider(default_expiration=ExpirationTime.HOURS_12)
-            url = provider.upload_file(small_file)
-            assert isinstance(url, str)
-            assert url.startswith("https://litter.catbox.moe/")
+        # Test with 12 hours expiration
+        provider = litterbox.LitterboxProvider(default_expiration=ExpirationTime.HOURS_12)
+        url = provider.upload_file(small_file)
+        assert isinstance(url, str)
+        assert url.startswith("https://litter.catbox.moe/")
 
-            # Test with 24 hours expiration
-            provider = litterbox.LitterboxProvider(default_expiration=ExpirationTime.HOURS_24)
-            url = provider.upload_file(small_file)
-            assert isinstance(url, str)
-            assert url.startswith("https://litter.catbox.moe/")
-        except Exception as e:
-            pytest.skip(f"Litterbox upload with different expirations failed: {e}")
+        # Test with 24 hours expiration
+        provider = litterbox.LitterboxProvider(default_expiration=ExpirationTime.HOURS_24)
+        url = provider.upload_file(small_file)
+        assert isinstance(url, str)
+        assert url.startswith("https://litter.catbox.moe/")
