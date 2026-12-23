@@ -1,6 +1,7 @@
 # this_file: tests/test_entry_points.py
 """Every console script declared in pyproject.toml must point at a real callable."""
 
+import socket
 import sys
 import tomllib
 from importlib.metadata import EntryPoint
@@ -23,6 +24,29 @@ def invoke(script: str, *args: str) -> None:
 def test_console_script_help(script: str, capsys: pytest.CaptureFixture[str]) -> None:
     invoke(script, "--help")
     assert script in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("command", [("twat-fs", "upload-provider"), ("twat-fs-upload-provider",)])
+def test_list_prints_only_ready_ids_in_order(command: tuple[str, ...], capsys: pytest.CaptureFixture[str]) -> None:
+    from twat_fs import PROVIDERS_PREFERENCE
+
+    invoke(*command, "list")
+    anonymous = [name for name in PROVIDERS_PREFERENCE if name not in {"fal", "s3", "dropbox"}]
+    assert capsys.readouterr().out == "".join(f"{name}\n" for name in anonymous)
+
+
+@pytest.mark.parametrize("args", [("list",), ("status",), ("status", "dropbox")])
+def test_provider_checks_stay_offline_with_credentials(args: tuple[str, ...], monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny_network(*args: object, **kwargs: object) -> None:
+        pytest.fail("Offline provider check attempted a network request")
+
+    monkeypatch.setattr(socket, "getaddrinfo", deny_network)
+    monkeypatch.setattr(socket.socket, "connect", deny_network)
+    monkeypatch.setattr(socket.socket, "connect_ex", deny_network)
+    for key in ("AWS_S3_BUCKET", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "DROPBOX_ACCESS_TOKEN", "FAL_KEY"):
+        monkeypatch.setenv(key, "test-value")
+
+    invoke("twat-fs", "upload-provider", *args)
 
 
 @pytest.fixture(params=["twat-fs", "twat-fs-upload", "file2url"])

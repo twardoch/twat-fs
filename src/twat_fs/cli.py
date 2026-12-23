@@ -170,7 +170,7 @@ class UploadProviderCommands:
         else:
             self._display_all_providers_status_table(console=console, online=online)
 
-    def list(self, *, online: bool = False) -> None:
+    def list(self, *, online: bool = False) -> list[str]:
         """List all available (ready) provider IDs, one per line. If --online is provided, run online tests.
         In online mode, reconfigure logger so that info messages are printed to stderr."""
         if online:
@@ -186,7 +186,7 @@ class UploadProviderCommands:
             if result.success:
                 active_providers.append(provider)
 
-        sys.exit(0)
+        return active_providers
 
 
 class TwatFS:

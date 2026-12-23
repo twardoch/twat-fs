@@ -33,7 +33,7 @@ Issues = 'https://github.com/twardoch/twat-fs/issues'
 Source = 'https://github.com/twardoch/twat-fs'
 
 [project.optional-dependencies]
-cache = ['twat-cache']
+cache = ['twat-cache>=3.0.0']
 dropbox = ['dropbox>=12.0.2', 'python-dotenv>=1.0.0']
 fal = ['fal-client>=0.5.9']
 s3 = ['boto3>=1.36.22', 'botocore>=1.36.22']
@@ -43,7 +43,7 @@ all = [
   'dropbox>=12.0.2',
   'fal-client>=0.5.9',
   'python-dotenv>=1.0.0',
-  'twat-cache',
+  'twat-cache>=3.0.0',
 ]
 dev = [
   'hatch>=1.14.0',

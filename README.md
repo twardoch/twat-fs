@@ -38,8 +38,6 @@ twat-fs upload file.jpg --provider s3 --remote_path my_uploads/file.jpg
 twat-fs upload file.jpg --verbose                       # progress on stderr
 twat-fs upload file.jpg --no_check                      # skip download verification
 
-twat-fs upload_provider status           # setup status of every provider
-twat-fs upload_provider status s3 --online  # also run a real upload test
 twat-fs version
 ```
 
@@ -54,6 +52,36 @@ If verification fails, the CLI prints the known URL on stdout, reports **uploade
 Extra console scripts: `file2url` and `twat-fs-upload` (same as `twat-fs upload`), `twat-fs-upload-provider`, `twat-fs-version`.
 
 Uploading publishes your file to a third party. Anonymous services are public to anyone with the URL.
+
+### Check provider setup
+
+`twat-fs upload-provider list` prints one ready provider ID per line on stdout, in preference order. With no credentials set, the output is
+
+```console
+$ twat-fs upload-provider list
+litterbox
+x0at
+tmpfilelink
+tmpfilesorg
+senditsh
+www0x0
+uguu
+pixeldrain
+filebin
+catbox
+```
+
+`twat-fs upload-provider status` shows a table on stderr. Add a provider ID for details or setup instructions.
+
+```console
+$ twat-fs upload-provider status x0at
+
+Provider x0at is ready to use
+  Max Size: 512 MiB
+  Retention: 3-100 days (smaller files last longer)
+```
+
+Both commands check installed packages and local configuration without contacting any service. Ready means the required settings are present. To verify access, add `--online`. This uploads and downloads a real test file for each configured provider in scope. Use `twat-fs upload-provider status s3 --online` to test only S3.
 
 ## Destination and overwrite rules
 
@@ -108,7 +136,7 @@ Fallback is limited to failures known to precede submission, such as missing con
 
 Set credentials in the environment. The package does not load `.env`. With the optional v3 cache, Dropbox credentials stay in memory for five minutes.
 
-S3 uses explicit AWS access and secret keys before web identity when both are configured. To use web identity, unset the static keys and set `AWS_ROLE_ARN` and `AWS_WEB_IDENTITY_TOKEN_FILE`. With a role ARN alone, the provider uses STS AssumeRole with the available source credentials. Otherwise boto3 can use its usual credential chain, including shared credentials. Set the correct bucket region because a redirected PUT will not be replayed. S3 setup checks access with `ListBuckets`. Private objects may fail the unauthenticated URL check after upload.
+S3 uses explicit AWS access and secret keys before web identity when both are configured. To use web identity, unset the static keys and set `AWS_ROLE_ARN` and `AWS_WEB_IDENTITY_TOKEN_FILE`. With a role ARN alone, the provider uses STS AssumeRole with the available source credentials. Otherwise boto3 can use its usual credential chain, including shared credentials. Set the correct bucket region because a redirected PUT will not be replayed. Offline checks require the S3 package and `AWS_S3_BUCKET`. Online checks and uploads call `ListBuckets` to verify access. Private objects may fail the unauthenticated URL check after upload.
 
 ```bash
 # Dropbox

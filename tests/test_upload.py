@@ -124,10 +124,11 @@ class TestProviderSetup:
     def test_setup_working_provider(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test setup check for a working provider."""
         monkeypatch.setenv("AWS_S3_BUCKET", "test-bucket")
-        with patch("boto3.client"):
+        with patch("boto3.client") as create:
             result = setup_provider("s3")
+        create.assert_not_called()
         assert result.success is True
-        assert "s3 (S3Provider)" in result.explanation
+        assert "s3 (configured locally)" in result.explanation
 
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
     def test_setup_missing_credentials(self) -> None:

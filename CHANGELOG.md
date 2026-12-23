@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `twat-fs upload-provider list` now prints one ready provider ID per line on stdout. Both `list` and `status` check installed packages and local configuration only unless you pass `--online`, including for Dropbox and S3.
 - S3 and Dropbox now normalise and validate the local filename just like `--remote_path` when no destination is supplied.
 - Verbose upload progress redacts provider credentials. S3 and Dropbox checks use unique names.
 - Remote filenames must be relative and contain no empty, `.` or `..` segments. Dropbox reports existing files before submission and stops without fallback.

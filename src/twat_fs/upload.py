@@ -369,9 +369,8 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
         )
 
     provider_module = get_provider_module(provider)
-    help_info = get_provider_help(provider)  # Get help_info once
-
     if not provider_module:
+        help_info = get_provider_help(provider)
         setup_text = help_info.get("setup", "") if help_info else _unavailable_hint(provider)
         return ProviderInfo(
             success=False,
@@ -379,22 +378,22 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
             help_info={"setup": setup_text},
         )
 
+    help_info = provider_module.PROVIDER_HELP
     try:
-        client = provider_module.get_provider()
-        if not client:
-            setup_text = help_info.get("setup", "") if help_info else "Provider needs configuration."
-            return ProviderInfo(
-                success=False,
-                explanation=f"Provider '{redact(provider)}' needs configuration.",
-                help_info={"setup": setup_text},
-            )
+        # Creating a client can contact the service even before an upload.
+        if online:
+            client = provider_module.get_provider()
+            if client:
+                info = _check_provider_client_readiness(client, provider, help_info)
+                return _execute_online_test_for_setup(provider, info) if info.success else info
+        elif help_info.get("auth_required", "None") == "None" or provider_module.get_credentials():
+            return ProviderInfo(True, f"{redact(provider)} (configured locally)", dict(help_info))
 
-        provider_info = _check_provider_client_readiness(client, provider, help_info)
-
-        if online and provider_info.success:
-            provider_info = _execute_online_test_for_setup(provider, provider_info)
-
-        return provider_info
+        return ProviderInfo(
+            success=False,
+            explanation=f"Provider '{redact(provider)}' needs configuration.",
+            help_info={"setup": help_info.get("setup", "Provider needs configuration.")},
+        )
 
     except Exception as e:
         logger.error(f"Error during setup of provider {redact(provider)}: {redact(e)}")
