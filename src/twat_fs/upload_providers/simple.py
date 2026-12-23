@@ -30,6 +30,7 @@ from twat_fs.upload_providers.core import (
     BeforeSubmissionError,
     connection_not_established,
     convert_to_upload_result,
+    redact,
     with_timing,
 )
 from twat_fs.upload_providers.async_utils import to_sync
@@ -41,14 +42,16 @@ if TYPE_CHECKING:
 
 def reject_destination_options(provider_name: str, remote_path: str | Path | None, unique: bool, force: bool) -> None:
     """Reject unsupported destination requests before contacting a provider."""
-    if remote_path is not None and (not isinstance(remote_path, str | Path) or not str(remote_path)):
-        msg = "remote_path must be a non-empty path"
+    if remote_path is not None and (
+        not isinstance(remote_path, str | Path) or any(part in ("", ".", "..") for part in str(remote_path).split("/"))
+    ):
+        msg = "remote_path must be relative with no empty, . or .. segments"
         raise ValueError(msg)
     if provider_name in ("s3", "dropbox"):
         return
     requested = {"remote_path": remote_path is not None, "unique": unique, "force": force}
     if unsupported := [key for key, enabled in requested.items() if enabled]:
-        msg = f"{provider_name} does not support {', '.join(unsupported)}"
+        msg = f"{redact(provider_name)} does not support {', '.join(unsupported)}"
         raise ValueError(msg)
 
 

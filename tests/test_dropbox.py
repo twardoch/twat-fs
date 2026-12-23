@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from twat_fs.upload import setup_provider, upload_file
+from twat_fs.upload_providers import ProviderFactory
 from twat_fs.upload_providers.core import NonRetryableError, UploadError
 
 sdk = pytest.importorskip("dropbox")
@@ -84,9 +85,10 @@ def test_dropbox_metadata_timeout_stops_before_upload(tmp_path: Path, dbx: Magic
 
 
 @pytest.mark.parametrize(
-    ("remote", "expected"), [("archive/", "/upload/archive/input.txt"), ("/out/", "/out/input.txt")]
+    ("remote", "expected"),
+    [("archive/input.txt", "/upload/archive/input.txt"), ("out/file.txt", "/upload/out/file.txt")],
 )
-def test_dropbox_remote_directory_keeps_basename(tmp_path: Path, dbx: MagicMock, remote: str, expected: str) -> None:
+def test_dropbox_relative_destination(tmp_path: Path, dbx: MagicMock, remote: str, expected: str) -> None:
     from twat_fs.upload_providers import dropbox
 
     path = tmp_path / "input.txt"
@@ -166,3 +168,17 @@ def test_share_link_with_key_selects_download(dbx: MagicMock) -> None:
 
     dbx.sharing_create_shared_link_with_settings.return_value.url = "https://example.org/file?rlkey=private&dl=0"
     assert _get_share_url(dbx, "/file") == "https://example.org/file?rlkey=private&dl=1"
+
+
+def test_existing_destination_stops_without_fallback(tmp_path: Path, dbx: MagicMock) -> None:
+    path = tmp_path / "input.txt"
+    path.write_text("abc")
+    dbx.files_get_metadata.side_effect = None
+    with (
+        patch("twat_fs.upload.ProviderFactory.create_provider", wraps=ProviderFactory.create_provider) as create,
+        pytest.raises(NonRetryableError, match="already exists") as error,
+    ):
+        upload_file(path, provider=["dropbox", "s3"])
+    assert "unknown" not in str(error.value)
+    create.assert_called_once_with("dropbox")
+    dbx.files_upload.assert_not_called()

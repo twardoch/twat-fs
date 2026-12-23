@@ -18,7 +18,7 @@ import dropbox
 from requests import Response
 from dropbox.exceptions import AuthError
 from loguru import logger
-from twat_fs.upload_providers.core import UploadError, redact, ucache
+from twat_fs.upload_providers.core import DestinationConflictError, UploadError, redact, ucache
 
 from twat_fs.upload_providers.provider_types import UploadResult
 from twat_fs.upload_providers.simple import BaseProvider
@@ -343,7 +343,7 @@ class PathConflictError(DropboxUploadError):
     """Raised when a path conflict occurs in safe mode."""
 
 
-class DropboxFileExistsError(UploadError):
+class DropboxFileExistsError(DestinationConflictError):
     """Raised when a file already exists in Dropbox."""
 
     def __init__(self, message: str, url: str | None = None):

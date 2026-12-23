@@ -23,8 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Verbose upload progress redacts provider credentials. S3 and Dropbox checks use unique names.
+- Remote filenames must be relative and contain no empty, `.` or `..` segments. Dropbox reports existing files before submission and stops without fallback.
 - Uploads submit once per provider. Only confirmed pre-submission failures permit fallback. An unknown outcome stops the operation. Failed verification preserves the URL and exits unsuccessfully.
-- S3 uses a single conditional PUT and Dropbox uses add mode for both upload sizes. Only explicit force allows replacement. Both providers honour exact destinations, directory prefixes and unique names. Other providers reject those options.
+- S3 uses a single conditional PUT and Dropbox uses add mode for both upload sizes. Only explicit force allows replacement. Both providers honour exact destinations and unique names. Other providers reject those options.
 - Provider diagnostics redact secrets and signed links. The CLI keeps the complete requested URL on stdout.
 - Dropbox no longer loads dotenv at import. Offline tests isolate child interpreters and create fixtures in pytest temporary directories.
 - The registry tester uses the host's output checks and atomic publication. It rejects input aliases even with `--overwrite` and protects dangling symlinks by default.

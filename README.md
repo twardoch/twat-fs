@@ -34,7 +34,7 @@ twat-fs-upload 2024_01 --provider s3 --force=false      # keep the filename and 
 twat-fs upload file.jpg --provider s3 --fragile         # one provider, no fallback
 twat-fs upload file.jpg --provider "[s3,dropbox,x0at]"  # your own fallback order
 twat-fs upload file.jpg --provider s3 --unique          # add a random suffix
-twat-fs upload file.jpg --provider s3 --remote_path my_uploads/
+twat-fs upload file.jpg --provider s3 --remote_path my_uploads/file.jpg
 twat-fs upload file.jpg --verbose                       # progress on stderr
 twat-fs upload file.jpg --no_check                      # skip download verification
 
@@ -57,17 +57,16 @@ Uploading publishes your file to a third party. Anonymous services are public to
 
 ## Destination and overwrite rules
 
-Only S3 and Dropbox accept `--remote_path`, `--unique` or `--force`. Select one or both explicitly. A list containing an unsupported provider is rejected before upload. Omit `--remote_path` to use the local filename. An empty path is invalid.
+Only S3 and Dropbox accept `--remote_path`, `--unique` or `--force`. Select one or both explicitly. A list containing an unsupported provider is rejected before upload. Omit `--remote_path` to use the local filename. Use a relative filename. Empty segments, leading or trailing slashes, and standalone `.` or `..` segments are invalid.
 
 | Command options for `file.jpg` | Destination |
 |---|---|
 | `--provider s3` | Key `file.jpg` in `AWS_S3_BUCKET` |
-| `--provider s3 --remote_path my_uploads/` | Key `my_uploads/file.jpg` |
+| `--provider s3 --remote_path my_uploads/file.jpg` | Key `my_uploads/file.jpg` |
 | `--provider s3 --remote_path archive/image.jpg` | Exact key `archive/image.jpg` |
-| `--provider dropbox --remote_path archive/` | `/upload/archive/file.jpg` |
-| `--provider dropbox --remote_path /archive/image.jpg` | `/archive/image.jpg` |
+| `--provider dropbox --remote_path archive/file.jpg` | `/upload/archive/file.jpg` |
 
-A trailing slash appends the local filename. In Python, use a string to preserve the slash. `--unique` adds a random UUID before the final extension.
+`--unique` adds a random UUID before the final extension.
 
 - S3 sends a single PUT with `IfNoneMatch="*"` by default. If the key exists or the endpoint rejects the condition, the operation fails. It never retries with an unconditional write. Use `--force` only if you intend to allow replacement. The single PUT limit is 5 GB.
 - Dropbox uses add mode for both small uploads and multipart commits. `--force` selects overwrite mode. An inconclusive metadata check stops the upload even with `--force`. Relative names use `/upload` by default. Python callers can change that base with `UploadOptions(upload_path=...)`.
@@ -80,7 +79,7 @@ from twat_fs.upload import UploadOptions, upload_file
 
 url = upload_file("file.jpg")
 url = upload_file("file.jpg", provider=["s3", "x0at"])
-url = upload_file("file.jpg", provider="s3", options=UploadOptions(remote_path="archive/", unique=True))
+url = upload_file("file.jpg", provider="s3", options=UploadOptions(remote_path="archive/file.jpg", unique=True))
 ```
 
 The function in `twat_fs.upload` checks HEAD and returns the URL without downloading the file. On a failed check it raises `UnverifiedUploadError` from `twat_fs.upload_providers.core`. Its `.url` attribute holds the full URL. Unknown outcomes and exhausted providers raise `NonRetryableError`. The top-level `twat_fs.upload_file` uses the CLI method and its verification and exit behaviour.

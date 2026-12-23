@@ -4,7 +4,7 @@
 import socket
 import traceback
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from loguru import logger
@@ -104,13 +104,15 @@ def test_cli_passes_destination_once_and_prints_signed_url(
             "upload",
             str(source),
             "--provider=[s3,dropbox]",
-            "--remote_path=folder/",
+            "--remote_path=folder/file.txt",
             "--force=true",
             "--unique=true",
             f"--no_check={no_check}",
         )
     submit.assert_called_once_with(
-        str(source), provider=["s3", "dropbox"], options=UploadOptions(remote_path="folder/", force=True, unique=True)
+        str(source),
+        provider=["s3", "dropbox"],
+        options=UploadOptions(remote_path="folder/file.txt", force=True, unique=True),
     )
     assert capsys.readouterr().out.strip() == URL
 
@@ -222,3 +224,44 @@ def test_wrapped_refusal_can_fall_back(source: Path) -> None:
         assert upload_file(source, provider=["filebin", "litterbox"]) == URL
     first.assert_called_once()
     second.assert_called_once()
+
+
+def test_verbose_provider_redaction(source: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with patch("twat_fs.cli._enable_verbose_logging"), patch("twat_fs.cli.logger") as log, pytest.raises(SystemExit):
+        run_fs("upload", str(source), "--verbose", "--provider=https://name:SYNTH_PASS@invalid.host")
+    captured = capsys.readouterr()
+    assert "Uploading" in captured.err
+    assert "SYNTH_PASS" not in captured.err + captured.out + str(log.mock_calls)
+
+
+@pytest.mark.parametrize("provider", ["s3", "dropbox"])
+def test_status_requests_unique_destination(provider: str) -> None:
+    from twat_fs.upload import _test_provider_online
+
+    with (
+        patch("twat_fs.upload.ProviderFactory.get_provider_module"),
+        patch("twat_fs.upload.ProviderFactory.create_provider") as create,
+    ):
+        create.return_value.upload_file.return_value = None
+        _test_provider_online(provider)
+    create.return_value.upload_file.assert_called_once_with(ANY, unique=True)
+
+
+@pytest.mark.parametrize("key", [".", "..", "a/./b", "a/../b", "/a", "a//b", "a/"])
+@pytest.mark.parametrize("provider", ["s3", "dropbox"])
+def test_invalid_remote_segments(source: Path, key: str, provider: str) -> None:
+    with (
+        patch("twat_fs.upload._try_upload_with_provider") as submit,
+        pytest.raises(ValueError, match="remote_path"),
+    ):
+        upload_file(source, provider=provider, options=UploadOptions(remote_path=key, force=True))
+    submit.assert_not_called()
+
+
+def test_status_redacts_identifier_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    from twat_fs.upload import setup_provider
+
+    monkeypatch.setenv("SYNTH_TOKEN", "private_provider_id")
+    with patch("twat_fs.upload_providers.factory.logger") as log:
+        result = setup_provider("private_provider_id")
+    assert "private_provider_id" not in result.explanation + str(log.mock_calls)

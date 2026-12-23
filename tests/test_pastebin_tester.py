@@ -41,7 +41,9 @@ def test_unsafe_registry_path_stops_before_upload(
         ):
             tester.main()
         assert exit_info.value.code == 2
-        expected = "--overwrite" if alias in ("existing", "false", "dangling") else "Output is also an input"
+        expected = "--overwrite" if alias in ("existing", "false") else "Output is also an input"
+        if alias == "dangling":
+            expected = "Output is a dangling symlink"
         assert expected in capsys.readouterr().err
         tester.httpx.Client.assert_not_called()
         update.assert_not_called()

@@ -321,6 +321,10 @@ class NonRetryableError(UploadError):
     """Error that should not be retried (e.g., invalid credentials)."""
 
 
+class DestinationConflictError(NonRetryableError):
+    """The destination already exists and no upload was submitted."""
+
+
 class BeforeSubmissionError(NonRetryableError):
     """The provider was unavailable before any upload could start."""
 

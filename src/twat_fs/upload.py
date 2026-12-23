@@ -55,6 +55,7 @@ from twat_fs.upload_providers import (
 )
 from twat_fs.upload_providers.core import (
     BeforeSubmissionError,
+    DestinationConflictError,
     UnverifiedUploadError,
     connection_not_established,
     redact,
@@ -103,7 +104,7 @@ class ProviderInfo:
 def _perform_test_upload_and_validation(
     client: Any,
     test_file: Path,
-    _provider_name: str,  # Prefixed as unused in this specific helper after refactor
+    provider_name: str,
     original_hash: str,
     timing_metrics: dict[str, float],  # Base timing with start_time and read_duration
 ) -> tuple[bool, str, dict[str, float]]:
@@ -115,7 +116,11 @@ def _perform_test_upload_and_validation(
 
     try:
         upload_start_time = time.time()
-        result = client.upload_file(test_file)
+        result = (
+            client.upload_file(test_file, unique=True)
+            if provider_name in ("s3", "dropbox")
+            else client.upload_file(test_file)
+        )
         upload_duration = time.time() - upload_start_time
         timing_metrics["upload_duration"] = upload_duration
 
@@ -156,6 +161,8 @@ def _perform_test_upload_and_validation(
     except Exception as e:
         timing_metrics["end_time"] = time.time()
         timing_metrics["total_duration"] = timing_metrics["end_time"] - timing_metrics["start_time"]
+        if isinstance(e, DestinationConflictError):
+            return False, redact(e), timing_metrics
         outcome = f"uploaded but unverified: {redact(url)}" if url else "upload outcome unknown"
         return False, f"{outcome}: {redact(e)}", timing_metrics
 
@@ -220,11 +227,11 @@ def _test_provider_online(
         # Get the provider module and client using the factory
         provider_module = ProviderFactory.get_provider_module(provider_name)
         if not provider_module:
-            return False, f"Provider module {provider_name} not found", None
+            return False, f"Provider module {redact(provider_name)} not found", None
 
         client = ProviderFactory.create_provider(provider_name)
         if not client:
-            return False, f"Provider {provider_name} not configured", None
+            return False, f"Provider {redact(provider_name)} not configured", None
 
         # Track timing
         start_time = time.time()
@@ -284,7 +291,9 @@ def _check_provider_client_readiness(  # Changed help_info type
         if "note:" in setup_info_lower:
             retention_note = setup_info_lower[setup_info_lower.find("note:") :].strip()
 
-    explanation_base = f"{provider_name} ({type(client).__name__})" + (f" - {retention_note}" if retention_note else "")
+    explanation_base = f"{redact(provider_name)} ({type(client).__name__})" + (
+        f" - {retention_note}" if retention_note else ""
+    )
 
     if (has_async and has_sync) or has_sync:
         actual_help_info: dict[str, str]
@@ -306,7 +315,7 @@ def _check_provider_client_readiness(  # Changed help_info type
         )
         return ProviderInfo(
             success=False,
-            explanation=f"Provider '{provider_name}' needs configuration (method check failed).",
+            explanation=f"Provider '{redact(provider_name)}' needs configuration (method check failed).",
             help_info={"setup": setup_info_text},  # This is dict[str,str]
             timing=None,
         )
@@ -355,7 +364,7 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
     if provider.lower() == "simple":
         return ProviderInfo(
             success=False,
-            explanation=f"Provider '{provider}' is a base class and not directly usable.",
+            explanation=f"Provider '{redact(provider)}' is a base class and not directly usable.",
             help_info={},
         )
 
@@ -366,7 +375,7 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
         setup_text = help_info.get("setup", "") if help_info else _unavailable_hint(provider)
         return ProviderInfo(
             success=False,
-            explanation=f"Provider '{provider}' is not available.",
+            explanation=f"Provider '{redact(provider)}' is not available.",
             help_info={"setup": setup_text},
         )
 
@@ -376,7 +385,7 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
             setup_text = help_info.get("setup", "") if help_info else "Provider needs configuration."
             return ProviderInfo(
                 success=False,
-                explanation=f"Provider '{provider}' needs configuration.",
+                explanation=f"Provider '{redact(provider)}' needs configuration.",
                 help_info={"setup": setup_text},
             )
 
@@ -388,11 +397,11 @@ def setup_provider(provider: str, *, verbose: bool = False, online: bool = False
         return provider_info
 
     except Exception as e:
-        logger.error(f"Error during setup of provider {provider}: {redact(e)}")
+        logger.error(f"Error during setup of provider {redact(provider)}: {redact(e)}")
         setup_text = help_info.get("setup", "") if help_info else "Setup failed due to an error."
         return ProviderInfo(
             success=False,
-            explanation=f"Provider '{provider}' setup failed: {redact(e)}",
+            explanation=f"Provider '{redact(provider)}' setup failed: {redact(e)}",
             help_info={"setup": setup_text},
         )
 
@@ -420,7 +429,7 @@ def setup_providers(*, verbose: bool = False, online: bool = False) -> dict[str,
 def _unavailable_hint(provider: str) -> str:
     """Say which extra to install when an optional provider cannot be imported."""
     if provider in ("dropbox", "fal", "s3"):
-        return f"Install its dependencies with: uv pip install 'twat-fs[{provider}]'"
+        return f"Install its dependencies with: uv pip install 'twat-fs[{redact(provider)}]'"
     return "Provider module not found."
 
 
@@ -431,14 +440,14 @@ def _try_upload_with_provider(
 ) -> UploadResult:
     """Submit once. Keep verification failures distinct from connection setup failures."""
     if not ProviderFactory.get_provider_module(provider_name):
-        msg = f"Provider {provider_name} not found. {_unavailable_hint(provider_name)}"
+        msg = f"Provider {redact(provider_name)} not found. {_unavailable_hint(provider_name)}"
         raise BeforeSubmissionError(msg, provider_name)
     provider = ProviderFactory.create_provider(provider_name)
     if not provider:
-        msg = f"Provider {provider_name} not configured"
+        msg = f"Provider {redact(provider_name)} not configured"
         raise BeforeSubmissionError(msg, provider_name)
 
-    logger.info(f"Uploading {file_path} to {provider_name}...")
+    logger.info(f"Uploading {file_path} to {redact(provider_name)}...")
     start = time.monotonic()
     result = provider.upload_file(
         file_path,
@@ -447,7 +456,7 @@ def _try_upload_with_provider(
         force=options.force,
         upload_path=options.upload_path,
     )
-    logger.info(f"Upload to {provider_name} took {time.monotonic() - start:.2f}s")
+    logger.info(f"Upload to {redact(provider_name)} took {time.monotonic() - start:.2f}s")
     if isinstance(result, str):
         result = UploadResult(result)
     if not result or not result.url:
@@ -519,18 +528,18 @@ def upload_file(
     for name in dict.fromkeys(providers):
         try:
             return _try_upload_with_provider(name, file_path, current_options).url
-        except UnverifiedUploadError:
+        except (DestinationConflictError, UnverifiedUploadError):
             raise
         except (FileNotFoundError, PermissionError) as exc:
             raise type(exc)(redact(exc)) from None
         except Exception as exc:
             reason = redact(exc)
             if not isinstance(exc, BeforeSubmissionError) and not connection_not_established(exc):
-                msg = f"{name} upload outcome unknown: {reason}"
+                msg = f"{redact(name)} upload outcome unknown: {reason}"
                 raise NonRetryableError(msg, name) from None
-            logger.warning(f"Provider {name} unavailable before submission: {reason}")
+            logger.warning(f"Provider {redact(name)} unavailable before submission: {reason}")
             if current_options.fragile:
                 break
 
-    msg = f"No provider available or all providers failed: {name}: {reason}"
+    msg = f"No provider available or all providers failed: {redact(name)}: {reason}"
     raise NonRetryableError(msg, name)

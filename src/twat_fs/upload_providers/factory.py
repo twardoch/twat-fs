@@ -62,9 +62,9 @@ class ProviderFactory:
                 module = importlib.import_module(f".{provider_name}", "twat_fs.upload_providers")
             except ImportError as e:
                 if "No module named" in str(e):
-                    logger.debug(f"Provider module {provider_name} not found")
+                    logger.debug(f"Provider module {redact(provider_name)} not found")
                 else:
-                    logger.warning(f"Error importing provider {provider_name}: {redact(e)}")
+                    logger.warning(f"Error importing provider {redact(provider_name)}: {redact(e)}")
                 return None
 
             # Verify the module implements the Provider protocol
@@ -72,18 +72,20 @@ class ProviderFactory:
             missing_attrs = [attr for attr in required_attrs if not hasattr(module, attr)]
 
             if missing_attrs:
-                logger.warning(f"Provider {provider_name} is missing required attributes: {', '.join(missing_attrs)}")
+                logger.warning(
+                    f"Provider {redact(provider_name)} is missing required attributes: {', '.join(missing_attrs)}"
+                )
                 return None
 
             # Check for provider help
             if not hasattr(module, "PROVIDER_HELP"):
-                logger.warning(f"Provider {provider_name} is missing help information")
+                logger.warning(f"Provider {redact(provider_name)} is missing help information")
                 return None
 
             return cast(Provider, module)
 
         except Exception as e:
-            logger.error(f"Unexpected error loading provider {provider_name}: {redact(e)}")
+            logger.error(f"Unexpected error loading provider {redact(provider_name)}: {redact(e)}")
             return None
 
     @staticmethod
@@ -118,7 +120,7 @@ class ProviderFactory:
             return getattr(module, "PROVIDER_HELP", None)
 
         except Exception as e:
-            logger.error(f"Error getting help for provider {provider_name}: {redact(e)}")
+            logger.error(f"Error getting help for provider {redact(provider_name)}: {redact(e)}")
             return None
 
     @staticmethod
@@ -135,7 +137,7 @@ class ProviderFactory:
         try:
             provider_module = ProviderFactory.get_provider_module(provider_name)
             if provider_module is None:
-                logger.warning(f"Provider module {provider_name} not found")
+                logger.warning(f"Provider module {redact(provider_name)} not found")
                 return None
 
             # Get credentials and create provider
@@ -145,13 +147,13 @@ class ProviderFactory:
             provider = provider_module.get_provider()
 
             if provider is None:
-                logger.warning(f"Failed to initialize provider {provider_name}")
+                logger.warning(f"Failed to initialize provider {redact(provider_name)}")
                 return None
 
             return provider
 
         except Exception as e:
-            logger.error(f"Error creating provider {provider_name}: {redact(e)}")
+            logger.error(f"Error creating provider {redact(provider_name)}: {redact(e)}")
             return None
 
     @staticmethod

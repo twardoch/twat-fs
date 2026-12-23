@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from twat_fs.upload import setup_provider, setup_providers, upload_file
+from twat_fs.upload import UploadOptions, setup_provider, setup_providers, upload_file
 from twat_fs.upload_providers.core import NonRetryableError
 from twat_fs.upload_providers import (
     catbox,
@@ -75,12 +75,12 @@ class TestS3Integration:
 
     def test_s3_upload_small_file(self, small_file: Path):
         """Test uploading a small file to S3."""
-        url = upload_file(small_file, provider="s3")
+        url = upload_file(small_file, provider="s3", options=UploadOptions(unique=True))
         assert url and url.startswith("http")
 
     def test_s3_upload_large_file(self, large_file):
         """Test uploading a large file to S3."""
-        url = upload_file(large_file, provider="s3")
+        url = upload_file(large_file, provider="s3", options=UploadOptions(unique=True))
         assert url and url.startswith("http")
         # Check that the file was uploaded successfully
         # This is a basic check, in a real test we might want to download and verify
@@ -89,7 +89,7 @@ class TestS3Integration:
     def test_s3_upload_with_custom_endpoint(self, small_file: Path, monkeypatch):
         """Test uploading with a custom S3 endpoint."""
         monkeypatch.setenv("AWS_ENDPOINT_URL", "https://custom-endpoint.example.com")
-        url = upload_file(small_file, provider="s3")
+        url = upload_file(small_file, provider="s3", options=UploadOptions(unique=True))
         assert url and url.startswith("http")
 
 
@@ -112,9 +112,9 @@ class TestDropboxIntegration:
     def _check_upload(self, path: Path) -> None:
         if not setup_provider("dropbox").success:
             with pytest.raises(NonRetryableError, match="dropbox"):
-                upload_file(path, provider="dropbox")
+                upload_file(path, provider="dropbox", options=UploadOptions(unique=True))
             return
-        assert upload_file(path, provider="dropbox").startswith("https://")
+        assert upload_file(path, provider="dropbox", options=UploadOptions(unique=True)).startswith("https://")
 
 
 @pytest.mark.online

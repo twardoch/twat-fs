@@ -257,7 +257,7 @@ def upload_file(
 
     Args:
         local_path: Path to the file to upload
-        remote_path: Exact S3 key, or a prefix ending in / to append the local name
+        remote_path: Relative S3 key including the filename
         unique: Append a random suffix before the extension
         force: Allow an existing object to be replaced
         upload_path: Custom base upload path (ignored for S3)

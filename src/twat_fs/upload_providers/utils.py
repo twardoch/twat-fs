@@ -35,10 +35,8 @@ if TYPE_CHECKING:
 
 
 def destination_name(local_name: str, remote_path: str | Path | None, unique: bool) -> str:
-    """Resolve a key or trailing-slash prefix without normalizing remote separators."""
-    key = str(remote_path or "")
-    if not key or key.endswith("/"):
-        key += Path(local_name).name
+    """Resolve the validated destination or use the local basename."""
+    key = str(remote_path) if remote_path is not None else Path(local_name).name
     if unique:
         suffix = Path(key).suffix
         key = f"{key.removesuffix(suffix)}-{uuid4().hex}{suffix}"
@@ -213,7 +211,7 @@ def create_provider_instance(
         # Try direct instantiation
         return provider_class()
     except Exception as e:
-        logger.error(f"Failed to initialize provider {provider_name}: {redact(e)}")
+        logger.error(f"Failed to initialize provider {redact(provider_name)}: {redact(e)}")
         return None
 
 
@@ -242,7 +240,7 @@ def standard_upload_wrapper(
     """
     reject_destination_options(provider_name, remote_path, kwargs.get("unique", False), kwargs.get("force", False))
     if not provider:
-        msg = f"Failed to initialize {provider_name} provider"
+        msg = f"Failed to initialize {redact(provider_name)} provider"
         raise ValueError(msg)
 
     return provider.upload_file(local_path, remote_path, **kwargs)
@@ -265,6 +263,6 @@ def log_upload_attempt(
         error: Optional exception if upload failed
     """
     if success:
-        logger.info(f"Successfully uploaded {file_path} using {provider_name}")
+        logger.info(f"Successfully uploaded {file_path} using {redact(provider_name)}")
     else:
-        logger.error(f"Failed to upload {file_path} using {provider_name}: {redact(error)}")
+        logger.error(f"Failed to upload {file_path} using {redact(provider_name)}: {redact(error)}")

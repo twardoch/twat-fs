@@ -229,7 +229,7 @@ class TwatFS:
             provider: Provider(s) to use for upload. Can be a single provider or a list
             unique: Add a unique suffix on S3 or Dropbox
             force: Overwrite existing files if they exist
-            remote_path: Custom remote path/prefix (provider-specific)
+            remote_path: Relative destination filename on S3 or Dropbox
             fragile: If True, fail immediately without trying fallback providers
             verbose: If True, emit progress/timing info to stderr
             no_check: If True, skip the post-upload SHA-256 download verification
@@ -251,7 +251,7 @@ class TwatFS:
             if verbose:
                 size = path.stat().st_size
                 print(
-                    f"Uploading {path} ({size:,} bytes) via {','.join(provider_list)}...",
+                    f"Uploading {path} ({size:,} bytes) via {','.join(map(redact, provider_list))}...",
                     file=sys.stderr,
                     flush=True,
                 )
