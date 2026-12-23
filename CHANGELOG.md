@@ -9,6 +9,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0]
+
+### Changed
+
+- Python 3.12 or newer is required.
+- Caching uses the `twat-cache` 3.0 `ucache` decorator. `twat-cache` is optional (`twat-fs[cache]`, also in `all`); without it, nothing is memoised.
+- `import twat_fs` no longer changes the `twat-cache` cache directory. Dropbox credentials are cached in memory only, for five minutes.
+- Core dependencies are now `aiohttp`, `fire`, `loguru`, `requests`, `rich`, `tenacity` and `twat`; `python-dotenv` belongs to the `dropbox` extra.
+- The default test run is offline: live upload tests are marked `online`, remote connections are blocked and credentials are hidden.
+
+### Fixed
+
+- The `file2url` script pointed at a function that does not exist.
+- `ExpirationTime` and `RetryStrategy` are `StrEnum`s, so converting a default Litterbox expiration to text keeps its value instead of falling back to 24 hours.
+- `rich` was used but not declared.
+
+### Removed
+
+- `twat_fs.paths`, an unused test image, a one-off provider migration script, duplicated agent instruction files and a finished issue note.
+
 ## [Unreleased]
 
 ### Fixed

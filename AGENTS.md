@@ -107,7 +107,7 @@ Authenticated (require env vars): fal (`FAL_KEY`), s3 (`AWS_S3_BUCKET`, `AWS_DEF
 ## Key Conventions
 
 - Every source file has a `# this_file: <path>` comment near the top
-- Python 3.10+ target (type hints use `X | Y` union syntax, not `Optional`)
+- Python 3.12+ target (type hints use `X | Y` union syntax, not `Optional`)
 - `loguru` for logging; level controlled by `LOGURU_LEVEL` env var
 - Line length: 120 chars (ruff)
 - pytest markers: `benchmark`, `unit`, `integration`, `slow`, `online`, `requires_api_key`

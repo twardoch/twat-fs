@@ -49,44 +49,16 @@ This guide helps you resolve common issues with twat-fs.
    python -m twat_fs upload file.jpg
    ```
 
-#### "Permission denied"
-
-**Problem:** Cannot execute twat-fs binary.
-
-**Solution:**
-
-```bash
-chmod +x twat-fs
-# or
-chmod 755 twat-fs
-```
-
 #### "Python version error"
 
-**Problem:** "Python 3.10+ required" error.
+**Problem:** twat-fs needs Python 3.12 or newer.
 
-**Solutions:**
+**Solution:** check with `python --version`, then create an environment with a newer interpreter:
 
-1. **Check Python version:**
-
-   ```bash
-   python --version
-   ```
-
-1. **Use binary version instead:**
-
-   - Download pre-built binary which includes Python
-
-1. **Install newer Python:**
-
-   ```bash
-   # Ubuntu/Debian
-   sudo apt update
-   sudo apt install python3.10
-
-   # macOS with Homebrew
-   brew install python@3.10
-   ```
+```bash
+uv venv --python 3.12
+uv pip install twat-fs
+```
 
 ### Upload Errors
 

@@ -6,52 +6,13 @@ this_file: src_docs/getting-started/installation.md
 
 twat-fs can be installed using several methods, depending on your needs and platform.
 
-## Binary Installation (Recommended)
-
-The easiest way to install twat-fs is to download a pre-built binary for your platform. This requires no Python installation and includes all dependencies.
-
-### Automatic Installation
-
-**Linux/macOS:**
-
-```bash
-curl -sSfL https://raw.githubusercontent.com/twardoch/twat-fs/main/install.sh | bash
-```
-
-**Windows (PowerShell):**
-
-```powershell
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/twardoch/twat-fs/main/install.ps1 -OutFile install.ps1; .\install.ps1
-```
-
-### Manual Binary Download
-
-1. Go to the [releases page](https://github.com/twardoch/twat-fs/releases)
-1. Download the binary for your platform:
-   - `twat-fs-linux-x64` for Linux
-   - `twat-fs-macos-x64` for macOS (Intel)
-   - `twat-fs-macos-arm64` for macOS (Apple Silicon)
-   - `twat-fs-windows-x64.exe` for Windows
-1. Make it executable (Linux/macOS):
-   ```bash
-   chmod +x twat-fs-*
-   ```
-1. Move it to a directory in your PATH:
-   ```bash
-   # Linux/macOS
-   sudo mv twat-fs-* /usr/local/bin/twat-fs
-
-   # Windows
-   # Add the directory containing twat-fs.exe to your PATH
-   ```
-
 ## Python Package Installation
 
 If you prefer to install twat-fs as a Python package, you can use pip or uv.
 
 ### Prerequisites
 
-- Python 3.10 or higher
+- Python 3.12 or higher
 - pip or uv package manager
 
 ### Basic Installation

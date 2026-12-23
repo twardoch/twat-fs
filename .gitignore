@@ -320,4 +320,15 @@ dist/
 # Local coding-agent session files
 /.omc/
 /.specstory/
+/.cursor*
+/.sisyphus/
+/.opencode/
 /ruvector.db*
+CLAUDE.md
+GEMINI.md
+LLXPRT.md
+QWEN.md
+CLEANUP.txt
+REPO_CONTENT.txt
+llms.txt
+*.log
