@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch, AsyncMock
 from collections.abc import Generator
 from typing import NamedTuple
 
+import os
 import pytest
 
 from typing import Any  # Ensure Any is imported
@@ -418,7 +419,8 @@ class TestEdgeCases:
     @pytest.mark.skipif(not HAS_S3, reason="S3 dependencies not installed")
     def test_special_characters_in_filename(self, tmp_path: Path, mock_s3_provider: MagicMock) -> None:
         """Test uploading a file with special characters in the name."""
-        test_file = tmp_path / "test!@#$%^&*.txt"
+        name = "test!@#$%^&.txt" if os.name == "nt" else "test!@#$%^&*.txt"  # NTFS forbids "*"
+        test_file = tmp_path / name
         test_file.write_text("test content")
 
         assert upload_file(test_file, provider="s3") == TEST_URL

@@ -337,6 +337,7 @@ class TestS3Uploads:
         client.put_object.assert_called_once_with(Bucket=TEST_BUCKET, Key=key, Body=ANY)
         assert result.url.endswith("/" + key.replace(" ", "%20"))
 
+    @pytest.mark.skipif(os.name == "nt", reason="A backslash separates folders on Windows")
     def test_s3_rejects_invalid_implicit_destination(self, tmp_path: Path, client: MagicMock) -> None:
         path = tmp_path / r"archive\..\file.txt"
         path.touch()

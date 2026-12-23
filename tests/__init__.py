@@ -23,12 +23,14 @@ sys.addaudithook(offline)
     pythonpath = os.pathsep.join(
         (str(Path(__file__).resolve().parents[1] / "src"), str(Path(twat.__file__).parents[1]))
     )
+    # Windows needs SystemRoot to start sockets and hashing.
+    system = {key: value for key, value in os.environ.items() if key.upper() == "SYSTEMROOT"}
     result = subprocess.run(
         [sys.executable, "-c", guard + code],
         check=True,
         capture_output=True,
         text=True,
-        env={"PATH": "", "PYTHONPATH": pythonpath, **env},
+        env={"PATH": "", "PYTHONPATH": pythonpath, **system, **env},
         timeout=60,
     )
     return result.stdout + result.stderr
