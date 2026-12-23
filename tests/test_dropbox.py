@@ -97,6 +97,15 @@ def test_dropbox_relative_destination(tmp_path: Path, dbx: MagicMock, remote: st
     assert dbx.files_upload.call_args.args[1] == expected
 
 
+def test_dropbox_normalises_implicit_destination(tmp_path: Path, dbx: MagicMock) -> None:
+    from twat_fs.upload_providers import dropbox
+
+    path = tmp_path / r"archive\file.txt"
+    path.touch()
+    dropbox.upload_file(path)
+    assert dbx.files_upload.call_args.args[1] == "/upload/archive/file.txt"
+
+
 @pytest.mark.parametrize("during_setup", [True, False])
 def test_dropbox_client_errors_redact_credentials(dbx: MagicMock, during_setup: bool) -> None:
     from twat_fs.upload_providers import dropbox

@@ -124,8 +124,10 @@ class BaseProvider(ABC, Provider):
             PermissionError: If the file can't be read
             UploadError: If the upload fails
         """
-        remote_path = reject_destination_options(self.provider_name, remote_path, unique, force)
         path = Path(local_path)
+        if remote_path is None and self.provider_name in ("s3", "dropbox"):
+            remote_path = path.name
+        remote_path = reject_destination_options(self.provider_name, remote_path, unique, force)
         self._validate_file(path)
 
         if self.provider_name in ("s3", "dropbox"):

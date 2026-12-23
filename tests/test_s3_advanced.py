@@ -337,6 +337,13 @@ class TestS3Uploads:
         client.put_object.assert_called_once_with(Bucket=TEST_BUCKET, Key=key, Body=ANY)
         assert result.url.endswith("/" + key.replace(" ", "%20"))
 
+    def test_s3_rejects_invalid_implicit_destination(self, tmp_path: Path, client: MagicMock) -> None:
+        path = tmp_path / r"archive\..\file.txt"
+        path.touch()
+        with pytest.raises(ValueError, match="remote_path must be relative"):
+            s3.upload_file(path, unique=True)
+        client.put_object.assert_not_called()
+
     def test_unique_keeps_prefix_and_extension(self, tmp_path: Path, client: MagicMock) -> None:
         path = tmp_path / "test.txt"
         path.touch()
