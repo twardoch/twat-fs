@@ -13,7 +13,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 from pathlib import Path
 
 import httpx
@@ -458,7 +458,7 @@ UPLOAD_FUNCTIONS = [
 
 
 def print_report(results: list[TestResult], filepath: Path, expected_md5: str) -> None:
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
     print(f"\n{'=' * 78}")
     print(f"  PASTEBIN TESTER REPORT — {now}")
     print(f"  File: {filepath.name} ({filepath.stat().st_size} bytes, MD5: {expected_md5})")
@@ -525,7 +525,7 @@ def update_toml(toml_path: Path, results: list[TestResult], expected_md5: str) -
     with open(toml_path) as f:
         data = toml.load(f)
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     # Build lookup by service name
     result_map: dict[str, TestResult] = {}

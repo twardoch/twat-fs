@@ -27,7 +27,7 @@ T_co = TypeVar("T_co", covariant=True)
 P = ParamSpec("P")
 
 
-def run_async(coro: Coroutine[Any, Any, T]) -> T:
+def run_async[T](coro: Coroutine[Any, Any, T]) -> T:
     """
     Run an async coroutine in a synchronous context.
 
@@ -58,14 +58,14 @@ def run_async(coro: Coroutine[Any, Any, T]) -> T:
 
 
 @overload
-def to_sync(func: Callable[P, Coroutine[Any, Any, T]]) -> Callable[P, T]: ...
+def to_sync[**P, T](func: Callable[P, Coroutine[Any, Any, T]]) -> Callable[P, T]: ...
 
 
 @overload
 def to_sync(*, name: str | None = None) -> Callable[[Callable[P, Coroutine[Any, Any, T]]], Callable[P, T]]: ...
 
 
-def to_sync(
+def to_sync[**P, T](
     func: Callable[P, Coroutine[Any, Any, T]] | None = None,
     *,
     name: str | None = None,
@@ -107,14 +107,14 @@ def to_sync(
 
 
 @overload
-def to_async(func: Callable[P, T]) -> Callable[P, Coroutine[Any, Any, T]]: ...
+def to_async[**P, T](func: Callable[P, T]) -> Callable[P, Coroutine[Any, Any, T]]: ...
 
 
 @overload
 def to_async(*, name: str | None = None) -> Callable[[Callable[P, T]], Callable[P, Coroutine[Any, Any, T]]]: ...
 
 
-def to_async(
+def to_async[**P, T](
     func: Callable[P, T] | None = None,
     *,
     name: str | None = None,
@@ -155,7 +155,7 @@ def to_async(
     return decorator(func)
 
 
-async def gather_with_concurrency(
+async def gather_with_concurrency[T_co](
     limit: int,
     *tasks: Coroutine[Any, Any, T_co],
     return_exceptions: bool = False,

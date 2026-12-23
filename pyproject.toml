@@ -2,34 +2,26 @@
 name = 'twat-fs'
 description = 'File system utilities for twat with support for multiple upload providers'
 readme = 'README.md'
-requires-python = '>=3.10'
+requires-python = '>=3.12'
 license = 'MIT'
 keywords = ['file-upload', 'fal', 'dropbox', 's3', 'twat']
 dynamic = ['version']
 classifiers = [
   "Development Status :: 4 - Beta",
   "Programming Language :: Python",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: Implementation :: CPython",
   "Programming Language :: Python :: Implementation :: PyPy",
 ]
 dependencies = [
-  'aiohappyeyeballs>=2.5.0',
   'aiohttp>=3.11.13',
-  'aiosignal>=1.3.2',
-  'attrs>=25.1.0',
   'fire>=0.6.0',
-  'frozenlist>=1.5.0',
   'loguru>=0.7.3',
-  'multidict>=6.1.0',
-  'propcache>=0.3.0',
   'requests>=2.32.3',
-  'responses>=0.25.6',
+  'rich>=13.0.0',
   'tenacity>=9.0.0',
   'twat>=2.7.0',
-  'yarl>=1.18.3',
 ]
 
 [[project.authors]]
@@ -42,45 +34,28 @@ Issues = 'https://github.com/twardoch/twat-fs/issues'
 Source = 'https://github.com/twardoch/twat-fs'
 
 [project.optional-dependencies]
-dropbox = ['dropbox>=12.00.2']
+cache = ['twat-cache']
+dropbox = ['dropbox>=12.0.2', 'python-dotenv>=1.0.0']
 fal = ['fal-client>=0.5.9']
 s3 = ['boto3>=1.36.22', 'botocore>=1.36.22']
+all = [
+  'boto3>=1.36.22',
+  'botocore>=1.36.22',
+  'dropbox>=12.0.2',
+  'fal-client>=0.5.9',
+  'python-dotenv>=1.0.0',
+  'twat-cache',
+]
 dev = [
-  'botocore-stubs<=1.36.22',
   'hatch>=1.14.0',
   'hatchling>=1.27.0',
   'hatch-vcs>=0.4.0',
-  'mypy-boto3-s3<=1.36.21',
-  'mypy-boto3-sts<=1.36.0',
   'mypy>=1.15.0',
   'pre-commit>=4.1.0',
-  'pyupgrade>=3.19.1',
   'ruff>=0.9.6',
-  'types-awscrt>=0.23.10',
-  'types-boto3>=1.36.22',
-  'types-s3transfer>=0.11.2',
-  'argparse-types',
-  'botocore-types',
-  'http-types',
-  'json-types',
-  'litellm-types',
-  'types-aioboto3',
-  'types-aiobotocore',
-  'types-aiofiles',
-  'types-attrs',
-  'types-backports',
-  'types-beautifulsoup4',
-  'types-botocore',
-  'types-cachetools',
-  'types-jinja2',
-  'types-lxml',
-  'types-markdown',
-  'types-pyyaml',
-  'types-regex',
-  'types-toml',
-  'types-tqdm',
+  'boto3-stubs>=1.36.22',
+  'types-requests',
 ]
-
 docs = [
   "mkdocs>=1.6.0",
   "mkdocs-material>=9.5.0",
@@ -93,25 +68,8 @@ test = [
   'pytest-mock>=3.14.0',
   'pytest-asyncio>=0.25.3',
   'pytest-timeout>=2.3.1',
-]
-all = [
-  'aiohappyeyeballs>=2.4.6',
-  'aiohttp>=3.11.12',
-  'aiosignal>=1.3.2',
-  'attrs>=25.1.0',
-  'boto3>=1.36.22',
-  'botocore>=1.36.22',
-  'dropbox>=12.0.2',
-  'fal-client>=0.5.9',
-  'fire>=0.6.0',
-  'frozenlist>=1.5.0',
-  'loguru>=0.7.2',
-  'multidict>=6.1.0',
-  'propcache>=0.2.1',
-  'requests>=2.31.0',
-  'tenacity>=9.0.0',
-  'twat>=1.8.1',
-  'yarl>=1.18.3',
+  'pytest-xdist>=3.6.0',
+  'responses>=0.25.6',
 ]
 
 [project.scripts]
@@ -119,7 +77,7 @@ twat-fs = 'twat_fs:main'
 twat-fs-version = 'twat_fs.cli:cmd_version'
 twat-fs-upload = 'twat_fs.cli:cmd_upload'
 twat-fs-upload-provider = 'twat_fs.cli:cmd_upload_provider'
-file2url = 'twat_fs.cli:main_file2url'
+file2url = 'twat_fs.cli:main_2url'
 
 [project.entry-points."twat.plugins"]
 fs = 'twat_fs'
@@ -149,11 +107,10 @@ version-file = 'src/twat_fs/__version__.py'
 [tool.hatch.build.targets.wheel]
 include = [
   'src/twat_fs/**/*.py',
-  'src/twat/**/*.py',
   'src/twat_fs/py.typed',
   'src/twat_fs/data/*.jpg', # Ensure data files are included
 ]
-packages = ['src/twat_fs', 'src/twat']
+packages = ['src/twat_fs']
 
 [tool.hatch.envs.default]
 dependencies = [
@@ -178,7 +135,7 @@ test-cov = 'pytest --cov-report=term-missing --cov-config=pyproject.toml --cov=s
 type-check = 'mypy src/twat_fs tests'
 
 [[tool.hatch.envs.all.matrix]]
-python = ['3.10', '3.11', '3.12']
+python = ['3.12', '3.13']
 
 [tool.hatch.envs.lint]
 dependencies = [
@@ -195,26 +152,8 @@ fmt = ['ruff format --respect-gitignore {args:.}', 'ruff check --fix {args:.}']
 style = ['ruff check {args:.}', 'ruff format --respect-gitignore {args:.}']
 typing = 'mypy --install-types --non-interactive {args:src/twat_fs tests}'
 
-[tool.hatch.envs.test]
-dependencies = [
-  'pytest>=8.3.4',
-  'pytest-asyncio>=0.25.3',
-  'pytest-cov>=6.0.0',
-  'boto3>=1.36.22',
-  'botocore>=1.36.22',
-  'dropbox>=12.0.2',
-  'fal-client>=0.5.9',
-]
-python = '3.10'
-
 [tool.hatch.envs.hatch-test]
 extra-dependencies = ['pytest-asyncio>=0.25.3', 'responses>=0.25.6']
-
-[tool.hatch.envs.test.scripts]
-bench = 'python -m pytest -v -p no:briefcase tests/test_benchmark.py --benchmark-only'
-bench-save = 'python -m pytest -v -p no:briefcase tests/test_benchmark.py --benchmark-only --benchmark-json=benchmark/results.json'
-test = 'python -m pytest -n auto -p no:briefcase {args:tests}'
-test-cov = 'python -m pytest -n auto -p no:briefcase --cov-report=term-missing --cov-config=pyproject.toml --cov=src/twat_fs --cov=tests {args:tests}'
 
 [tool.hatch.version]
 source = 'vcs'
@@ -228,7 +167,7 @@ disallow_incomplete_defs = true
 disallow_untyped_decorators = true
 disallow_untyped_defs = true
 no_implicit_optional = true
-python_version = '3.10'
+python_version = '3.12'
 warn_no_return = true
 warn_redundant_casts = true
 warn_return_any = true
@@ -249,7 +188,7 @@ overrides = [
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = [
@@ -308,7 +247,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101"]
+"tests/*" = ["PLC0415", "S101"]
 "tests/tools/pastebin_tester.py" = ["S101", "S110", "S112", "S324", "PLC0415"]
 
 [tool.coverage.paths]

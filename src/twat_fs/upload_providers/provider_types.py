@@ -4,11 +4,11 @@
 Common types used across upload providers.
 """
 
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Any
 
 
-class ExpirationTime(str, Enum):
+class ExpirationTime(StrEnum):
     """Valid expiration times for Litterbox uploads."""
 
     HOUR_1 = "1h"
