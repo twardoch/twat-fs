@@ -30,6 +30,16 @@ hatch run type-check                    # or: mypy src/twat_fs tests
 hatch run test-cov
 ```
 
+The tests marked `online` upload real files. Do not run them unless asked. CI runs `uvx ruff check --no-fix src tests`,
+`uvx ruff format --check src tests` and `uvx hatch test` on Linux. The host repository's `windows.yml` runs the
+tests of all packages on Windows.
+
+## Release
+
+**Pushing a `vX.Y.Z` tag publishes to PyPI**, and a published version cannot be replaced. Before tagging, move the
+`[Unreleased]` entries of `CHANGELOG.md` under the new version. `uvx gitnextver` commits everything in the folder,
+tags the next patch version and pushes both.
+
 ## Architecture
 
 ### Provider System (core abstraction)
